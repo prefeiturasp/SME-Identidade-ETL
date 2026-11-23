@@ -39,6 +39,7 @@ class RegistroIdentidade:
     cpf: str | None = None
     nome: str | None = None
     email: str | None = None
+    id_coresso: str | None = None
     situacao: str | None = None
     cargo: str | None = None
     funcao: str | None = None
