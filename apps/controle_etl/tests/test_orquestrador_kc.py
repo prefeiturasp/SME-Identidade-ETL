@@ -11,9 +11,11 @@ from django.conf import settings
 from apps.controle_etl.orquestrador_kc import (
     _atribuir_roles_e_grupos,
     _atribuir_roles_sistema,
+    _atualizar_usuario_kc,
     _buscar_todas_contas_kc,
     _com_reintento,
     _criar_role_kc,
+    _criar_usuario_kc,
     _derivar_grupos,
     _derivar_roles_realm,
     _excecoes_retriaveis,
@@ -23,10 +25,12 @@ from apps.controle_etl.orquestrador_kc import (
     _migrar_client_roles_kc,
     _migrar_realm_roles_kc,
     _montar_queries_busca,
+    _preservar_id_coresso,
     _resolver_kc_user_id,
     _resolver_role_info,
     _resolver_username,
     _slugificar_client_id,
+    _upsert_coresso_kc,
     _upsert_usuario_kc,
     atribuir_client_roles_usuario_kc,
     calcular_hash_conteudo,
@@ -44,6 +48,7 @@ from apps.controle_etl.orquestrador_kc import (
     resolver_kc_user_id_de_usuario,
     sincronizar_usuario_kc,
 )
+
 
 @pytest.fixture(autouse=True)
 def _sem_cache_roles_grupos_kc() -> None:
@@ -786,6 +791,10 @@ class TestCalcularHashExtracao:
         """Verifica que o mesmo dado produz sempre o mesmo hash."""
         u1 = _usuario(nome="Ana Lima")
         u2 = _usuario(nome="Ana Lima")
+
+        u1.id_coresso = None
+        u2.id_coresso = None
+
         assert calcular_hash_extracao(u1) == calcular_hash_extracao(u2)
 
     def test_nome_diferente_hash_diferente(self) -> None:
@@ -2208,7 +2217,10 @@ class TestSincronizarUsuarioKc:
 
 class TestResolverConflitoEmail:
     def test_mesmo_usuario_limpa_duplicado(self) -> None:
-        from apps.controle_etl.orquestrador_kc import _resolver_conflito_email
+        """Limpa o e-mail duplicado e preserva o ID CoreSSO."""
+        from apps.controle_etl.orquestrador_kc import (
+            _resolver_conflito_email,
+        )
 
         admin = MagicMock()
         admin.get_users.return_value = [
@@ -2218,14 +2230,32 @@ class TestResolverConflitoEmail:
                 "attributes": {"rf": ["111"]},
             }
         ]
+        admin.get_user.return_value = {
+            "attributes": {
+                "id_coresso": ["coresso-original"],
+            }
+        }
+
         payload = {
             "username": "111",
             "email": "a@x",
             "attributes": {"rf": ["111"]},
         }
+
         result = _resolver_conflito_email(admin, payload, "111")
+
         assert result["email"] == "a@x"
-        admin.update_user.assert_called_once_with("kc-old", {"email": ""})
+        admin.get_user.assert_called_once_with("kc-old")
+        admin.update_user.assert_called_once_with(
+            "kc-old",
+            {
+                "email": "",
+                "attributes": {
+                    "id_coresso": ["coresso-original"],
+                },
+            },
+        )
+
 
     def test_outro_usuario_remove_email(self) -> None:
         from apps.controle_etl.orquestrador_kc import _resolver_conflito_email
@@ -2658,3 +2688,402 @@ class TestConcederAcessoKc:
         }
         r = conceder_acesso_kc(admin, dados, 72, [])
         assert r["username"] == "1234567"
+
+
+class TestIdCoressoPayloadKc:
+    """Verifica o transporte do ID CoreSSO para o Keycloak."""
+
+    def test_inclui_id_para_fonte_coresso(self) -> None:
+        """Inclui o ID na conta originada do CoreSSO."""
+        usuario = _usuario(fonte="coresso")
+        usuario.id_coresso = "coresso-123"
+
+        payload = construir_payload_kc(usuario)
+
+        assert payload["attributes"]["id_coresso"] == [
+            "coresso-123"
+        ]
+
+    @pytest.mark.parametrize(
+        "fonte",
+        ["se1426", "eol_alunos"],
+    )
+    def test_nao_inclui_id_para_outras_fontes(
+        self,
+        fonte: str,
+    ) -> None:
+        """Não atribui ao SE1426 ou EOL um ID de outra origem.
+
+        Args:
+            fonte: Fonte simulada para o registro.
+        """
+        usuario = _usuario(fonte=fonte)
+        usuario.id_coresso = "coresso-123"
+
+        payload = construir_payload_kc(usuario)
+
+        assert "id_coresso" not in payload["attributes"]
+
+    def test_nao_inclui_id_nulo(self) -> None:
+        """Omite o ID quando a fonte é CoreSSO, mas o valor é nulo."""
+        usuario = _usuario(fonte="coresso")
+        usuario.id_coresso = None
+
+        payload = construir_payload_kc(usuario)
+
+        assert "id_coresso" not in payload["attributes"]
+
+
+class TestIdCoressoHashExtracao:
+    """Verifica o impacto do ID no hash da extração."""
+
+    def test_id_diferente_altera_hash(self) -> None:
+        """Detecta mudança apenas no identificador CoreSSO."""
+        anterior = _usuario()
+        atual = _usuario()
+
+        anterior.id_coresso = "coresso-123"
+        atual.id_coresso = "coresso-456"
+
+        assert calcular_hash_extracao(
+            anterior
+        ) != calcular_hash_extracao(atual)
+
+    def test_id_igual_mantem_hash(self) -> None:
+        """Mantém hash para todos os dados iguais, inclusive o ID."""
+        anterior = _usuario()
+        atual = _usuario()
+
+        anterior.id_coresso = "coresso-123"
+        atual.id_coresso = "coresso-123"
+
+        assert calcular_hash_extracao(
+            anterior
+        ) == calcular_hash_extracao(atual)
+
+
+class TestPreservarIdCoressoKc:
+    """Verifica a preservação do identificador no Keycloak."""
+
+    def test_id_novo_e_priorizado(self) -> None:
+        """Não consulta o Keycloak quando o payload já tem o ID."""
+        admin = MagicMock()
+        payload = {
+            "attributes": {
+                "id_coresso": ["coresso-novo"],
+            },
+        }
+
+        resultado = _preservar_id_coresso(
+            admin,
+            "kc-1",
+            payload,
+        )
+
+        assert resultado is payload
+        admin.get_user.assert_not_called()
+
+    def test_preserva_id_existente_e_demais_atributos(
+        self,
+    ) -> None:
+        """Busca o ID existente sem perder atributos novos."""
+        admin = MagicMock()
+        admin.get_user.return_value = {
+            "attributes": {
+                "id_coresso": ["coresso-anterior"],
+            },
+        }
+        payload = {
+            "attributes": {
+                "rf": ["7777777"],
+            },
+        }
+
+        resultado = _preservar_id_coresso(
+            admin,
+            "kc-1",
+            payload,
+        )
+
+        assert resultado["attributes"] == {
+            "rf": ["7777777"],
+            "id_coresso": ["coresso-anterior"],
+        }
+        assert "id_coresso" not in payload["attributes"]
+        admin.get_user.assert_called_once_with("kc-1")
+
+    def test_sem_id_anterior_mantem_payload(self) -> None:
+        """Não cria atributo sem valor existente no Keycloak."""
+        admin = MagicMock()
+        admin.get_user.return_value = {
+            "attributes": {},
+        }
+        payload = {
+            "attributes": {
+                "rf": ["7777777"],
+            },
+        }
+
+        resultado = _preservar_id_coresso(
+            admin,
+            "kc-1",
+            payload,
+        )
+
+        assert resultado is payload
+        admin.get_user.assert_called_once_with("kc-1")
+
+
+class TestIdCoressoCriacaoKc:
+    """Verifica o ID CoreSSO na criação e localização de contas."""
+
+    def test_criacao_envia_id_coresso(self) -> None:
+        """Mantém o ID informado no payload de criação."""
+        admin = MagicMock()
+        admin.create_user.return_value = "kc-novo"
+
+        usuario = _usuario(fonte="coresso")
+        usuario.id_coresso = "coresso-123"
+
+        controle = MagicMock()
+        payload = construir_payload_kc(usuario)
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_localizar_usuario_kc",
+            return_value=None,
+        ) as mock_localizar:
+            resultado = _criar_usuario_kc(
+                admin,
+                usuario,
+                payload,
+                controle,
+            )
+
+        assert resultado == ("kc-novo", "criado")
+        assert controle.id_destino == "kc-novo"
+
+        mock_localizar.assert_called_once_with(
+            admin,
+            usuario,
+            payload,
+        )
+        admin.create_user.assert_called_once_with(
+            payload,
+            exist_ok=True,
+        )
+        admin.update_user.assert_not_called()
+
+    def test_conta_localizada_preserva_id_anterior(
+        self,
+    ) -> None:
+        """Recupera ID anterior antes de atualizar a conta localizada."""
+        admin = MagicMock()
+        admin.get_user.return_value = {
+            "attributes": {
+                "id_coresso": ["coresso-anterior"],
+            },
+        }
+
+        controle = MagicMock()
+        usuario = _usuario(fonte="coresso")
+        usuario.id_coresso = None
+        payload = construir_payload_kc(usuario)
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_localizar_usuario_kc",
+            return_value="kc-1",
+        ):
+            resultado = _criar_usuario_kc(
+                admin,
+                usuario,
+                payload,
+                controle,
+            )
+
+        assert resultado == ("kc-1", "atualizado")
+        assert controle.id_destino == "kc-1"
+
+        admin.get_user.assert_called_once_with("kc-1")
+        admin.create_user.assert_not_called()
+        admin.update_user.assert_called_once()
+
+        enviado = admin.update_user.call_args.args[1]
+
+        assert enviado["attributes"]["id_coresso"] == [
+            "coresso-anterior"
+        ]
+
+
+class TestIdCoressoAtualizacaoKc:
+    """Verifica a preservação do ID nas atualizações de conta."""
+
+    def test_atualizacao_preserva_id_anterior(self) -> None:
+        """Atualiza a conta sem apagar seu identificador CoreSSO."""
+        admin = MagicMock()
+        admin.get_user.return_value = {
+            "attributes": {
+                "id_coresso": ["coresso-anterior"],
+            },
+        }
+
+        controle = MagicMock(
+            id_destino="kc-1",
+            versao=2,
+        )
+        payload = {
+            "attributes": {
+                "rf": ["7777777"],
+            },
+        }
+
+        resultado = _atualizar_usuario_kc(
+            admin,
+            payload,
+            controle,
+        )
+
+        assert resultado == ("kc-1", "atualizado")
+        assert controle.versao == 3
+        admin.get_user.assert_called_once_with("kc-1")
+
+        admin.update_user.assert_called_once_with(
+            "kc-1",
+            {
+                "attributes": {
+                    "rf": ["7777777"],
+                    "id_coresso": ["coresso-anterior"],
+                },
+            },
+        )
+
+
+class TestIdCoressoUpsertKc:
+    """Verifica a inclusão e preservação do ID no upsert."""
+
+    def test_upsert_coresso_envia_id_valido(self) -> None:
+        """Inclui um ID válido no payload de sincronização."""
+        admin = MagicMock()
+        dados = {
+            "login": "7777777",
+            "cpf": "11122233344",
+            "nome": "Joao Silva",
+            "email": "joao@sme.sp.gov.br",
+            "situacao": "ativo",
+            "id_coresso": "coresso-123",
+        }
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_upsert_usuario_kc",
+            return_value=("kc-1", "atualizado"),
+        ) as mock_upsert:
+            resultado = _upsert_coresso_kc(admin, dados)
+
+        assert resultado == (
+            "kc-1",
+            "atualizado",
+            "7777777",
+            "Joao Silva",
+        )
+
+        mock_upsert.assert_called_once()
+        payload = mock_upsert.call_args.args[1]
+
+        assert payload["attributes"]["id_coresso"] == [
+            "coresso-123"
+        ]
+        assert payload["attributes"]["fonte"] == ["coresso"]
+
+    @pytest.mark.parametrize(
+        "id_coresso",
+        [None, "", "   "],
+    )
+    def test_upsert_omite_id_vazio(
+        self,
+        id_coresso: str | None,
+    ) -> None:
+        """Não envia atributos vazios ao atualizar a conta.
+
+        Args:
+            id_coresso: Valor ausente, vazio ou somente espaços.
+        """
+        admin = MagicMock()
+        dados = {
+            "login": "7777777",
+            "situacao": "ativo",
+            "id_coresso": id_coresso,
+        }
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_upsert_usuario_kc",
+            return_value=("kc-1", "atualizado"),
+        ) as mock_upsert:
+            _upsert_coresso_kc(admin, dados)
+
+        mock_upsert.assert_called_once()
+        atributos = mock_upsert.call_args.args[1]["attributes"]
+
+        assert "id_coresso" not in atributos
+
+    def test_upsert_sem_chave_nao_envia_id(self) -> None:
+        """Omite o identificador ausente no dicionário de origem."""
+        admin = MagicMock()
+        dados = {
+            "login": "7777777",
+            "situacao": "ativo",
+        }
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_upsert_usuario_kc",
+            return_value=("kc-1", "atualizado"),
+        ) as mock_upsert:
+            _upsert_coresso_kc(admin, dados)
+
+        mock_upsert.assert_called_once()
+        atributos = mock_upsert.call_args.args[1]["attributes"]
+
+        assert "id_coresso" not in atributos
+
+    def test_upsert_usuario_preserva_id_anterior(self) -> None:
+        """Propaga o ID armazenado ao atualizar a conta."""
+        admin = MagicMock()
+        admin.get_user.return_value = {
+            "attributes": {
+                "id_coresso": ["coresso-anterior"],
+            },
+        }
+
+        payload = {
+            "username": "7777777",
+            "attributes": {
+                "rf": ["7777777"],
+                "cpf": [""],
+            },
+        }
+
+        with patch(
+            "apps.controle_etl.orquestrador_kc."
+            "_buscar_todas_contas_kc",
+            return_value=[{"id": "kc-1"}],
+        ):
+            resultado = _upsert_usuario_kc(
+                admin,
+                payload,
+                "7777777",
+                "7777777",
+            )
+
+        assert resultado == ("kc-1", "atualizado")
+        admin.get_user.assert_called_once_with("kc-1")
+        admin.update_user.assert_called_once()
+
+        enviado = admin.update_user.call_args.args[1]
+
+        assert enviado["attributes"]["id_coresso"] == [
+            "coresso-anterior"
+        ]
+        admin.create_user.assert_not_called()

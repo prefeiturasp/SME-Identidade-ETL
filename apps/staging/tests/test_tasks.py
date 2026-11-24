@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from apps.extracao.dtos import RegistroIdentidade
 from apps.staging.models import (
     UsuarioAlunoStaging,
     UsuarioServidorStaging,
@@ -616,3 +617,97 @@ class TestPersistirExtracaoStaging:
             assert VinculoServidorStaging.objects.filter(
                 servidor=servidor
             ).exists()
+
+
+class TestIdCoressoPersistenciaStaging:
+    """Verifica os lotes de staging sem realizar gravações."""
+
+    @pytest.mark.parametrize(
+        ("tipo", "fonte", "modelo"),
+        [
+            ("servidor", "se1426", UsuarioServidorStaging),
+            ("aluno", "eol_alunos", UsuarioAlunoStaging),
+            ("terceiro", "coresso", UsuarioTerceiroStaging),
+        ],
+    )
+    def test_lote_transporta_id_coresso(
+        self,
+        tipo: str,
+        fonte: str,
+        modelo: type,
+    ) -> None:
+        """Encaminha o ID para cada modelo de staging.
+
+        Args:
+            tipo: Tipo de usuário extraído.
+            fonte: Sistema de origem.
+            modelo: Classe de staging que recebe o lote.
+        """
+        identificador = str(uuid.uuid4())
+        registro = RegistroIdentidade(
+            fonte=fonte,
+            tipo=tipo,
+            id_coresso=identificador,
+        )
+
+        with patch.object(
+            modelo.objects,
+            "bulk_create",
+        ) as mock_bulk:
+            total = persistir_extracao_staging(
+                [registro],
+                id_execucao=str(uuid.uuid4()),
+            )
+
+        assert total == 1
+        mock_bulk.assert_called_once()
+
+        lote = mock_bulk.call_args.args[0]
+
+        assert len(lote) == 1
+        assert isinstance(lote[0], modelo)
+        assert str(lote[0].id_coresso) == identificador
+        assert lote[0].situacao == "extraido"
+
+    @pytest.mark.parametrize(
+        ("tipo", "fonte", "modelo"),
+        [
+            ("servidor", "se1426", UsuarioServidorStaging),
+            ("aluno", "eol_alunos", UsuarioAlunoStaging),
+            ("terceiro", "coresso", UsuarioTerceiroStaging),
+        ],
+    )
+    def test_lote_sem_id_coresso_mantem_none(
+        self,
+        tipo: str,
+        fonte: str,
+        modelo: type,
+    ) -> None:
+        """Mantém o ID nulo sem acessar o banco de dados.
+
+        Args:
+            tipo: Tipo de usuário extraído.
+            fonte: Sistema de origem.
+            modelo: Classe de staging que recebe o lote.
+        """
+        registro = RegistroIdentidade(
+            fonte=fonte,
+            tipo=tipo,
+        )
+
+        with patch.object(
+            modelo.objects,
+            "bulk_create",
+        ) as mock_bulk:
+            total = persistir_extracao_staging(
+                [registro],
+                id_execucao=str(uuid.uuid4()),
+            )
+
+        assert total == 1
+        mock_bulk.assert_called_once()
+
+        lote = mock_bulk.call_args.args[0]
+
+        assert len(lote) == 1
+        assert lote[0].id_coresso is None

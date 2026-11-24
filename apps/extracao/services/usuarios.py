@@ -274,6 +274,11 @@ def _registro_coresso_de_linha(item: dict) -> RegistroIdentidade:
         cpf=_sanitizar_cpf(item.get("cpf")),
         nome=item.get("nome"),
         email=_sanitizar_email(item.get("email")),
+        id_coresso=(
+            str(item["id_coresso"])
+            if item.get("id_coresso") is not None
+            else None
+        ),
         situacao=(
             "ativo"
             if str(item.get("situacao", "")).strip() == "1"
@@ -417,6 +422,11 @@ def _extrair_coresso_api(
             cpf=_sanitizar_cpf(item.get("cpf")),
             nome=item.get("nome") or item.get("pes_nome"),
             email=_sanitizar_email(item.get("email") or item.get("pes_email")),
+            id_coresso=(
+                str(item["id_coresso"])
+                if item.get("id_coresso") is not None
+                else None
+            ),
             situacao=(
                 "ativo"
                 if str(item.get("situacao", "")).strip() in ("1", "ativo")
@@ -485,6 +495,7 @@ def _montar_resultado_usuario(rows: list) -> dict:
         "email": _sanitizar_email(r0[3]) or "",
         "situacao": "ativo" if r0[4] == 1 else "inativo",
         "sistemas": {},
+        "id_coresso": str(r0[9]) if r0[9] is not None else None,
     }
     for r in rows:
         sis_id = r[7]

@@ -26,6 +26,7 @@ _CAMPOS_COMUNS = (
     "cpf",
     "nome",
     "email",
+    "id_coresso",
     "situacao",
     "lotacao",
     "lotacao_nome",

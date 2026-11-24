@@ -48,6 +48,8 @@ _SEM_VINCULOS_SERVIDOR = (
     "apps.extracao.services.usuarios._extrair_vinculos_servidor_se1426"
 )
 
+_ID_CORESSO = "11111111-2222-4333-8444-555555555555"
+
 # ---------------------------------------------------------------------------
 # RegistroIdentidade
 # ---------------------------------------------------------------------------
@@ -1587,6 +1589,7 @@ class TestMontarResultadoUsuario:
                 "Admin",
                 42,
                 "SGP",
+                _ID_CORESSO,
             ),
         ]
         r = _montar_resultado_usuario(rows)
@@ -1594,26 +1597,36 @@ class TestMontarResultadoUsuario:
         assert r["cpf"] == "11122233344"
         assert r["nome"] == "Joao"
         assert r["situacao"] == "ativo"
+        assert r["id_coresso"] == _ID_CORESSO
         assert 42 in r["sistemas"]
         assert r["sistemas"][42]["grupos"][0]["nome"] == "Admin"
+        assert r["id_coresso"] == _ID_CORESSO
 
     def test_usuario_sem_sistema(self) -> None:
         rows = [
-            ("rf1", "", "Nome", "e@x", 1, None, None, None, None),
+            (
+                "rf1", "", "Nome", "e@x", 1,
+                None, None, None, None, _ID_CORESSO,
+            ),
         ]
         r = _montar_resultado_usuario(rows)
         assert r["sistemas"] == {}
+        assert r["id_coresso"] == _ID_CORESSO
 
     def test_agrupa_por_sistema(self) -> None:
         rows = [
-            ("rf", "cpf", "N", "e", 1, "g1", "Admin", 10, "SGP"),
-            ("rf", "cpf", "N", "e", 1, "g2", "Editor", 10, "SGP"),
-            ("rf", "cpf", "N", "e", 1, "g3", "Viewer", 20, "PTRF"),
+            ("rf", "cpf", "N", "e", 1, "g1", "Admin",
+            10, "SGP", _ID_CORESSO),
+            ("rf", "cpf", "N", "e", 1, "g2", "Editor",
+            10, "SGP", _ID_CORESSO),
+            ("rf", "cpf", "N", "e", 1, "g3", "Viewer",
+            20, "PTRF", _ID_CORESSO),
         ]
         r = _montar_resultado_usuario(rows)
         assert len(r["sistemas"]) == 2
         assert len(r["sistemas"][10]["grupos"]) == 2
         assert len(r["sistemas"][20]["grupos"]) == 1
+        assert r["id_coresso"] == _ID_CORESSO
 
 
 # ------------------------------------------------------------------
@@ -1644,6 +1657,7 @@ class TestBuscarDadosUsuarioCoresso:
                 "Admin",
                 42,
                 "SGP",
+                _ID_CORESSO,
             ),
         ]
         mock_cursor = MagicMock()
@@ -1658,6 +1672,7 @@ class TestBuscarDadosUsuarioCoresso:
         assert r["login"] == "7777777"
         assert r["cpf"] == "11122233344"
         assert 42 in r["sistemas"]
+        assert r["id_coresso"] == _ID_CORESSO
 
     def test_nao_encontrado_retorna_none(self, settings: Any) -> None:
         settings.CORESSO_DB_SERVIDOR = "srv"
@@ -1676,7 +1691,16 @@ class TestBuscarDadosUsuarioCoresso:
 
         assert r is None
 
-    def test_complementa_email_do_se1426(self, settings: Any) -> None:
+
+    @pytest.mark.parametrize(
+        "id_coresso",
+        [None, _ID_CORESSO],
+    )
+    def test_complementa_email_do_se1426(
+        self,
+        settings: Any,
+        id_coresso: str | None,
+    ) -> None:
         settings.CORESSO_DB_SERVIDOR = "srv"
         settings.CORESSO_DB_NOME = "CoreSSO"
         settings.CORESSO_DB_USUARIO = "usr"
@@ -1689,7 +1713,10 @@ class TestBuscarDadosUsuarioCoresso:
         settings.SE1426_DB_TIMEOUT = 30
 
         rows_coresso = [
-            ("7777777", "", "Joao", "", 1, "g1", "Admin", 42, "SGP"),
+            (
+                "7777777", "", "Joao", "", 1,
+                "g1", "Admin", 42, "SGP", id_coresso,
+            ),
         ]
         mock_cursor_coresso = MagicMock()
         mock_cursor_coresso.fetchall.return_value = rows_coresso
@@ -1717,6 +1744,10 @@ class TestBuscarDadosUsuarioCoresso:
         assert r is not None
         assert r["email"] == "joao@sme.sp"
         assert r["cpf"] == "11122233344"
+        assert r["id_coresso"] == id_coresso
+
+        mock_cursor_coresso.fetchall.assert_called_once_with()
+        mock_cursor_se.fetchone.assert_called_once_with()
 
 
 class TestBuscarPermissoesUsuarioCoresso:
@@ -1780,3 +1811,92 @@ class TestBuscarPermissoesUsuarioCoresso:
         ]
         chamada = mock_cursor.execute.call_args
         assert chamada.args[1] == ("g1", "g2")
+
+
+class TestIdCoressoResultadoUsuario:
+    """Verifica o identificador no resultado da consulta pontual."""
+
+    def test_id_coresso_nulo_retorna_none(self) -> None:
+        """Mantém None quando a coluna de origem está nula."""
+        rows = [
+            (
+                "7777777",
+                "11122233344",
+                "Joao Silva",
+                "teste@teste.com",
+                1,
+                "g1",
+                "Admin",
+                42,
+                "SGP",
+                None,
+            ),
+        ]
+
+        resultado = _montar_resultado_usuario(rows)
+
+        assert resultado["id_coresso"] is None
+        assert resultado["login"] == "7777777"
+        assert 42 in resultado["sistemas"]
+
+
+class TestIdCoressoComplementoSe1426:
+    """Verifica que o SE1426 não é origem de id_coresso."""
+
+    def test_complemento_nao_substitui_id_do_coresso(
+        self,
+        settings: Any,
+    ) -> None:
+        """Completa CPF e e-mail mantendo o ID do CoreSSO.
+
+        Args:
+            settings: Configurações Django isoladas pelo pytest.
+        """
+        settings.CORESSO_DB_SERVIDOR = "srv"
+
+        linhas = [
+            (
+                "7777777",
+                "",
+                "Joao Silva",
+                "",
+                1,
+                "g1",
+                "Admin",
+                42,
+                "SGP",
+                _ID_CORESSO,
+            ),
+        ]
+
+        conexao = MagicMock()
+        conexao.cursor.return_value.fetchall.return_value = linhas
+
+        complemento = {
+            "cpf": "11122233344",
+            "email": "teste@teste.com",
+        }
+
+        with (
+            patch(
+                "apps.extracao.services.usuarios."
+                "conexoes_db.conectar_coresso",
+                return_value=conexao,
+            ),
+            patch(
+                "apps.extracao.services.usuarios."
+                "buscar_complemento_se1426",
+                return_value=complemento,
+            ) as mock_complemento,
+        ):
+            resultado = buscar_dados_usuario_coresso(
+                "7777777"
+            )
+
+        assert resultado is not None
+        assert resultado["id_coresso"] == _ID_CORESSO
+        assert resultado["cpf"] == "11122233344"
+        assert resultado["email"] == "teste@teste.com"
+
+        mock_complemento.assert_called_once_with("7777777")
+        conexao.close.assert_called_once_with()

@@ -126,7 +126,7 @@ COMPLEMENTO_SERVIDOR_SE1426 = """
     """
 
 USUARIOS_CORESSO = """
-        SELECT login, cpf, nome, email, situacao, dt_atualizacao
+        SELECT login, cpf, nome, email, situacao, dt_atualizacao, id_coresso
         FROM (
             SELECT
                 u.usu_login          AS login,
@@ -135,6 +135,7 @@ USUARIOS_CORESSO = """
                 u.usu_email           AS email,
                 u.usu_situacao        AS situacao,
                 u.usu_dataAlteracao   AS dt_atualizacao,
+                u.usu_id              AS id_coresso,
                 ROW_NUMBER() OVER (
                     PARTITION BY pes.pes_id
                     ORDER BY doc.psd_numero
@@ -160,7 +161,8 @@ DADOS_USUARIO_CORESSO = """
             g.gru_id        AS gru_id,
             g.gru_nome      AS gru_nome,
             g.sis_id        AS sis_id,
-            s.sis_nome      AS sis_nome
+            s.sis_nome      AS sis_nome,
+            u.usu_id        AS id_coresso
         FROM SYS_Usuario u
         INNER JOIN PES_Pessoa pes
             ON pes.pes_id = u.pes_id
