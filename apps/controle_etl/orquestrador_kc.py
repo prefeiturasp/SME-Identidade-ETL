@@ -242,9 +242,7 @@ def construir_payload_kc(usuario: Any) -> dict[str, Any]:
     atributos = {
         "cpf": [(usuario.cpf or "").strip()],
         "rf": [(getattr(usuario, "rf", None) or "").strip()],
-        "matricula": [
-            (getattr(usuario, "matricula", None) or "").strip()
-        ],
+        "matricula": [(getattr(usuario, "matricula", None) or "").strip()],
         "fonte": [usuario.fonte],
         "tipo_usuario": [_inferir_tipo_usuario(usuario)],
     }
@@ -1047,6 +1045,14 @@ def provisionar_client_kc(
     uuid_existente = _com_reintento(admin.get_client_id, client_id)
 
     if uuid_existente:
+        atual = _com_reintento(admin.get_client, uuid_existente)
+        if atual.get("authorizationServicesEnabled") is True:
+            payload["authorizationServicesEnabled"] = True
+            payload["serviceAccountsEnabled"] = True
+            payload["attributes"] = {
+                **(atual.get("attributes") or {}),
+                **payload["attributes"],
+            }
         _com_reintento(admin.update_client, uuid_existente, payload)
         acao = "atualizado"
         kc_uuid = uuid_existente
@@ -2007,6 +2013,7 @@ def conceder_acesso_kc(
         "nome": nome,
         **resultado_roles,
     }
+
 
 def _preservar_id_coresso(
     admin: Any,

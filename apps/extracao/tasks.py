@@ -13,6 +13,8 @@ from apps.extracao.services.alunos import (
 from apps.extracao.services.grupos_e_permissoes import (
     buscar_grupos_coresso_por_login,
     buscar_permissoes_usuario_coresso,
+    extrair_autorizacao_sgp,
+    extrair_codigos_permissoes_sgp,
     extrair_perfis_coresso,
     extrair_vinculos_usuario_grupo_coresso,
 )
@@ -37,6 +39,8 @@ __all__ = [
     "buscar_permissoes_usuario_coresso",
     "extrair_coresso",
     "extrair_perfis_coresso",
+    "extrair_autorizacao_sgp",
+    "extrair_codigos_permissoes_sgp",
     "extrair_sistemas_coresso",
     "extrair_vinculos_usuario_grupo_coresso",
     "extrair_eol_alunos",
