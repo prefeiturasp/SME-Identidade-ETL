@@ -11,7 +11,7 @@ from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from apps.controle_etl.cliente_token_ms import enviar_lote
-from apps.controle_etl.models import ExecucaoETL
+from apps.controle_etl.models import ExecucaoETL, RastreioTentativa
 from apps.controle_etl.tasks import sincronizar_permissoes_perfis_sgp
 from apps.extracao.services.grupos_e_permissoes import (
     extrair_autorizacao_sgp,
@@ -179,6 +179,67 @@ def test_falha_na_origem_nao_publica_lista_vazia() -> None:
         sincronizar_permissoes_perfis_sgp()
     enviar.assert_not_called()
     assert ExecucaoETL.objects.get().situacao == ExecucaoETL.Situacao.FALHA
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "etapa",
+    [
+        "extrair_autorizacao_coresso",
+        "extrair_catalogo_db_apoio",
+        "provisionar_autorizacao_keycloak",
+        "enviar_catalogo_token_ms",
+        "finalizar_autorizacao_keycloak",
+    ],
+)
+def test_falha_registra_etapa_traceback_sem_credenciais(
+    settings: Any, etapa: str
+) -> None:
+    """Correlaciona a falha persistida ao log sem divulgar credenciais."""
+    settings.KEYCLOAK_SENHA_ADMIN = "senha-sigilosa-teste"
+    settings.TOKEN_MS_API_KEY = "chave-sigilosa-teste"
+    erro = ValueError(
+        "Falha administrativa: senha-sigilosa-teste chave-sigilosa-teste "
+        "postgres://usuario:segredo@banco/exemplo"
+    )
+    with (
+        patch(FONTE, return_value=CARGA) as fonte,
+        patch(CATALOGO, return_value=[{"codigo": 101}]) as catalogo,
+        patch("apps.controle_etl.orquestrador_kc.obter_admin_keycloak"),
+        patch(PROVISIONADOR) as provisionador,
+        patch(
+            DESTINO,
+            return_value={"codigos_permissoes_sgp": {"processados": 1}},
+        ) as destino,
+        patch("apps.controle_etl.tasks.logger.error") as log,
+    ):
+        alvos = {
+            "extrair_autorizacao_coresso": fonte,
+            "extrair_catalogo_db_apoio": catalogo,
+            "provisionar_autorizacao_keycloak": (
+                provisionador.return_value.sincronizar
+            ),
+            "enviar_catalogo_token_ms": destino,
+            "finalizar_autorizacao_keycloak": (
+                provisionador.return_value.definir_estado
+            ),
+        }
+        alvos[etapa].side_effect = erro
+        with pytest.raises(ValueError) as capturado:
+            sincronizar_permissoes_perfis_sgp()
+    assert capturado.value is erro
+    execucao = ExecucaoETL.objects.get()
+    tentativa = RastreioTentativa.objects.get(id_execucao=execucao.id_execucao)
+    assert tentativa.numero_tentativa == 1
+    assert tentativa.duracao_segundos >= 0
+    assert f"etapa={etapa}" in tentativa.erro
+    assert "Traceback" in tentativa.erro
+    assert "ValueError: Falha administrativa" in tentativa.erro
+    for segredo in ("senha-sigilosa-teste", "chave-sigilosa-teste", "segredo"):
+        assert segredo not in tentativa.erro
+    log.assert_called_once()
+    assert log.call_args.args[1] == execucao.id_execucao
+    assert log.call_args.args[2] == tentativa.erro
 
 
 def test_cliente_antigo_nao_envia_secao_nova() -> None:

@@ -11,7 +11,9 @@ Implementa as tasks definidas na especificação arquitetural:
 """
 
 import logging
+import re
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -142,8 +144,48 @@ def sincronizar_sistemas_recuperacao() -> dict:
         raise
 
 
+def _formatar_falha_permissoes(erro: Exception) -> str:
+    """Formata o traceback sem credenciais configuradas ou URLs autenticadas.
+
+    Args:
+        erro: Exceção que interrompeu a sincronização.
+
+    Returns:
+        Traceback com credenciais substituídas por marcadores.
+    """
+    from django.conf import settings
+
+    detalhe = "".join(traceback.format_exception(erro))
+    campos = (
+        "CORESSO_DB_SENHA",
+        "SE1426_DB_SENHA",
+        "KEYCLOAK_SENHA_ADMIN",
+        "KEYCLOAK_CLIENT_SECRET",
+        "TOKEN_MS_API_KEY",
+        "API_KEY",
+        "API_EOL_CONNECTION",
+        "EOL_DB_STRING_CONEXAO",
+    )
+    segredos = sorted(
+        {str(getattr(settings, campo, "") or "") for campo in campos} - {""},
+        key=len,
+        reverse=True,
+    )
+    for segredo in segredos:
+        detalhe = detalhe.replace(segredo, "[OCULTO]")
+    return re.sub(r"(\w+://)[^\s/@]+:[^\s/@]+@", r"\1[OCULTO]@", detalhe)
+
+
 def sincronizar_permissoes_perfis_sgp() -> dict:
-    """Sincroniza autorização e publica o catálogo legado no MS-Token."""
+    """Sincroniza autorização e publica o catálogo legado no MS-Token.
+
+    Returns:
+        Totais de autorização e confirmação do catálogo.
+
+    Raises:
+        Exception: Falha de extração, provisionamento ou confirmação,
+            registrada com a etapa e o identificador da execução.
+    """
     from django.db import transaction
 
     from apps.controle_etl.cliente_token_ms import enviar_lote
@@ -164,9 +206,13 @@ def sincronizar_permissoes_perfis_sgp() -> dict:
         disparado_por="sincronizar_permissoes_perfis_sgp",
         observacao="Autorizacao SGP e catalogo de codigos do EOL DB APOIO.",
     )
+    inicio = time.monotonic()
+    etapa = "extrair_autorizacao_coresso"
     try:
         carga = extrair_autorizacao_sgp()
+        etapa = "extrair_catalogo_db_apoio"
         codigos = extrair_codigos_permissoes_sgp()
+        etapa = "preparar_sistema_staging"
         execucao.total_extraido = len(carga["perfis"])
         execucao.save(update_fields=["total_extraido", "atualizado_em"])
         with transaction.atomic():
@@ -177,15 +223,18 @@ def sincronizar_permissoes_perfis_sgp() -> dict:
             sistema = SistemaStaging.objects.select_for_update().get(
                 pk=sistema.pk
             )
+            etapa = "provisionar_autorizacao_keycloak"
             provisionador = ProvisionadorAutorizacao(
                 obter_admin_keycloak(), sistema
             )
             totais = provisionador.sincronizar(carga)
+            etapa = "enviar_catalogo_token_ms"
             resultado = enviar_lote(
                 [],
                 id_execucao=str(execucao.id_execucao),
                 codigos_permissoes_sgp=codigos,
             )
+            etapa = "validar_confirmacao_token_ms"
             confirmacao = resultado.get("codigos_permissoes_sgp")
             if not isinstance(confirmacao, dict):
                 raise ValueError("O MS-Token nao confirmou o catalogo.")
@@ -196,13 +245,28 @@ def sincronizar_permissoes_perfis_sgp() -> dict:
                 or processados != len(codigos)
             ):
                 raise ValueError("O MS-Token nao confirmou todos os codigos.")
+            etapa = "finalizar_autorizacao_keycloak"
             provisionador.definir_estado("pronto")
+        etapa = "finalizar_execucao"
         execucao.total_carregado = totais["perfis"]
         execucao.marcar_finalizada(ExecucaoETL.Situacao.SUCESSO)
         return {**totais, "catalogo": confirmacao}
-    except Exception:
+    except Exception as erro:
+        detalhe = f"etapa={etapa}\n{_formatar_falha_permissoes(erro)}"
+        logger.error(
+            "[%s] Falha ao sincronizar permissões dos perfis SGP: %s",
+            execucao.id_execucao,
+            detalhe,
+        )
         execucao.total_erros = max(1, execucao.total_extraido)
         execucao.marcar_finalizada(ExecucaoETL.Situacao.FALHA)
+        _registrar_tentativa(
+            str(execucao.id_execucao),
+            "sincronizar_permissoes_perfis_sgp",
+            1,
+            erro=detalhe,
+            duracao=time.monotonic() - inicio,
+        )
         raise
 
 

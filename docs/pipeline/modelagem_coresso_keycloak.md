@@ -51,3 +51,10 @@ User → role Gestor → policy do Gestor
 Os códigos numéricos exigidos pelo legado vêm de `public.modulos`, no
 **EOL DB APOIO**, e ficam no **MS-Token**. O Gateway consulta as concessões
 no Keycloak e solicita ao MS-Token a tradução de módulo + ação para esses códigos.
+
+## Diagnóstico de falhas
+
+Falhas na sincronização de permissões registram a etapa, o ID da execução
+e o traceback no log e em `etl_rastreio_tentativa`, com credenciais configuradas
+ocultadas. A resposta HTTP permanece genérica. O total de erros representa
+os perfis da carga interrompida, não uma exceção individual por perfil.
