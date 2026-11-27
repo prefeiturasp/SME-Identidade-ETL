@@ -142,6 +142,70 @@ def sincronizar_sistemas_recuperacao() -> dict:
         raise
 
 
+def sincronizar_permissoes_perfis_sgp() -> dict:
+    """Sincroniza autorização e publica o catálogo legado no MS-Token."""
+    from django.db import transaction
+
+    from apps.controle_etl.cliente_token_ms import enviar_lote
+    from apps.controle_etl.models import ExecucaoETL
+    from apps.controle_etl.orquestrador_kc import obter_admin_keycloak
+    from apps.controle_etl.services.autorizacao import ProvisionadorAutorizacao
+    from apps.extracao.tasks import (
+        extrair_autorizacao_sgp,
+        extrair_codigos_permissoes_sgp,
+    )
+    from apps.staging.models import SistemaStaging
+
+    execucao = ExecucaoETL.objects.create(
+        fonte="coresso",
+        tipo_disparo=ExecucaoETL.TipoDisparo.MANUAL,
+        situacao=ExecucaoETL.Situacao.EXECUTANDO,
+        iniciado_em=timezone.now(),
+        disparado_por="sincronizar_permissoes_perfis_sgp",
+        observacao="Autorizacao SGP e catalogo de codigos do EOL DB APOIO.",
+    )
+    try:
+        carga = extrair_autorizacao_sgp()
+        codigos = extrair_codigos_permissoes_sgp()
+        execucao.total_extraido = len(carga["perfis"])
+        execucao.save(update_fields=["total_extraido", "atualizado_em"])
+        with transaction.atomic():
+            sistema, _ = SistemaStaging.objects.get_or_create(
+                coresso_sis_id=carga["sistema"]["id"],
+                defaults={"nome": carga["sistema"]["nome"]},
+            )
+            sistema = SistemaStaging.objects.select_for_update().get(
+                pk=sistema.pk
+            )
+            provisionador = ProvisionadorAutorizacao(
+                obter_admin_keycloak(), sistema
+            )
+            totais = provisionador.sincronizar(carga)
+            resultado = enviar_lote(
+                [],
+                id_execucao=str(execucao.id_execucao),
+                codigos_permissoes_sgp=codigos,
+            )
+            confirmacao = resultado.get("codigos_permissoes_sgp")
+            if not isinstance(confirmacao, dict):
+                raise ValueError("O MS-Token nao confirmou o catalogo.")
+            processados = confirmacao.get("processados")
+            if (
+                not isinstance(processados, int)
+                or isinstance(processados, bool)
+                or processados != len(codigos)
+            ):
+                raise ValueError("O MS-Token nao confirmou todos os codigos.")
+            provisionador.definir_estado("pronto")
+        execucao.total_carregado = totais["perfis"]
+        execucao.marcar_finalizada(ExecucaoETL.Situacao.SUCESSO)
+        return {**totais, "catalogo": confirmacao}
+    except Exception:
+        execucao.total_erros = max(1, execucao.total_extraido)
+        execucao.marcar_finalizada(ExecucaoETL.Situacao.FALHA)
+        raise
+
+
 # ---------------------------------------------------------------------------
 # TASK_IDENTIDADE_EXTRAIR_SE1426
 # ---------------------------------------------------------------------------

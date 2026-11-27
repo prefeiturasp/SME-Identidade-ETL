@@ -112,3 +112,56 @@ confirmados pelo MS-Token.
 A sincronização registra uma `ExecucaoETL` com a fonte `eol_db_apoio`.
 O dashboard soma os registros lidos e os envios confirmados ao MS-Token;
 a contagem de Keycloak permanece zero nessa carga.
+
+## Permissões por perfil SGP
+
+Lê os perfis, módulos e concessões do sistema 1000 no **CoreSSO** e provisiona
+a autorização nativa do Keycloak. A visão do grupo delimita os módulos
+elegíveis; somente grupos ativos recebem concessões.
+
+| Origem | Keycloak |
+| --- | --- |
+| Sistema | Client |
+| Perfil/grupo | Client role e policy baseada nessa role |
+| Módulo | Resource, com identificação de módulo raiz |
+| Consultar, inserir, excluir e alterar | Scopes |
+| Ações concedidas por perfil e módulo | Scope-based permission |
+
+Os identificadores originais são preservados em atributos. Cargas seguintes
+atualizam as concessões e removem objetos obsoletos administrados por essa
+sincronização, preservando objetos externos e os vínculos de usuários às roles.
+A carga existente de sistemas preserva a autorização habilitada no client.
+
+Os códigos de `public.modulos`, no **EOL DB APOIO**, são enviados separadamente
+ao MS-Token, na seção opcional `codigos_permissoes_sgp` do `push-batch`.
+Esse catálogo permite ao Gateway converter módulo e ação para os códigos
+do contrato legado. Registros sem módulo CoreSSO são desconsiderados,
+pois não correspondem a concessões. O MS-Token não consulta o Keycloak.
+
+A sincronização é manual, sem limite `ETL_LOTE_MAXIMO` ou watermark. Reutiliza
+o staging de sistemas e perfis para registrar os identificadores provisionados.
+Use a API Key do ETL, sem corpo:
+
+```text
+POST /identidade-etl/api/v1/etl/permissoes-perfis-sgp/sincronizar/
+```
+
+Ou o comando Django:
+
+```bash
+python manage.py sincronizar_permissoes_perfis_sgp
+```
+
+O retorno informa `perfis`, `recursos`, `concessoes` e os totais do
+`catalogo` confirmados pelo MS-Token. A execução é auditada na fonte
+`coresso`, com o identificador `sincronizar_permissoes_perfis_sgp`.
+
+O client recebe `identidade.authz.status=carregando` durante a atualização
+e `pronto` após a confirmação do catálogo. Uma falha após o início do
+provisionamento mantém a consulta indisponível até uma nova carga concluída.
+Falhas na leitura de qualquer origem interrompem a carga antes do provisionamento.
+
+A conexão de apoio utiliza `ApiEolConnection` ou `API_EOL_DB_URL`.
+As integrações reutilizam `KEYCLOAK_*` e `TOKEN_MS_*`; o acesso administrativo
+ao Keycloak precisa permitir gerenciar os clients, roles e sua autorização.
+Não é necessária extensão no Keycloak.

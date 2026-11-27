@@ -80,3 +80,35 @@ PERFIS_CORESSO = """
     """
 
 FILTRO_EXCLUIR_SISTEMAS_CORESSO = "WHERE sis_id NOT IN ({ids})"
+
+SISTEMA_SGP = "SELECT sis_id, sis_nome FROM SYS_Sistema WHERE sis_id = 1000"
+
+PERFIS_SGP = (
+    "SELECT gru_id, gru_nome, gru_situacao, vis_id "
+    "FROM SYS_Grupo WHERE sis_id = 1000"
+)
+
+MODULOS_SGP = (
+    "SELECT mod_id, mod_nome, mod_idPai FROM SYS_Modulo WHERE sis_id = 1000"
+)
+
+ACESSOS_PERFIS_SGP = """
+    SELECT grp.gru_id, modulo.mod_id,
+           gruper.grp_consultar, gruper.grp_inserir,
+           gruper.grp_excluir, gruper.grp_alterar
+    FROM SYS_Grupo grp
+    INNER JOIN SYS_Visao visao ON visao.vis_id = grp.vis_id
+    INNER JOIN SYS_VisaoModulo vismod
+        ON vismod.vis_id = visao.vis_id AND vismod.sis_id = grp.sis_id
+    INNER JOIN SYS_GrupoPermissao gruper
+        ON gruper.gru_id = grp.gru_id AND gruper.sis_id = grp.sis_id
+    INNER JOIN SYS_Modulo modulo
+        ON modulo.mod_id = gruper.mod_id AND modulo.mod_id = vismod.mod_id
+        AND modulo.sis_id = grp.sis_id
+    WHERE grp.gru_situacao = 1 AND grp.sis_id = 1000
+"""
+
+CODIGOS_PERMISSOES_SGP = (
+    "SELECT id, idmodcoresso, idacao FROM public.modulos "
+    "WHERE idacao IN (1, 2, 3, 4)"
+)

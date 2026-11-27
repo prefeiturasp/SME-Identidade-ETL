@@ -1051,6 +1051,43 @@ def sincronizar_sistemas_recuperacao(request: Request) -> Response:
         )
 
 
+@extend_schema(
+    tags=["Permissões por perfil SGP"],
+    summary="Sincronizar permissões por perfil SGP",
+    description=(
+        "Atualiza as permissões dos perfis SGP no Keycloak e o catálogo "
+        "de códigos do EOL DB APOIO no MS-Token."
+    ),
+    request=None,
+    responses={200: OpenApiTypes.OBJECT},
+)
+@api_view(["POST"])
+def sincronizar_permissoes_perfis_sgp(request: Request) -> Response:
+    """Sincroniza as concessões SGP e seu catálogo de códigos legados."""
+    import httpx
+    import psycopg2
+    import pyodbc
+    from keycloak.exceptions import KeycloakError
+
+    from apps.controle_etl.tasks import (
+        sincronizar_permissoes_perfis_sgp as sincronizar,
+    )
+
+    try:
+        return Response(sincronizar())
+    except (
+        httpx.HTTPError,
+        psycopg2.Error,
+        pyodbc.Error,
+        ValueError,
+        KeycloakError,
+    ):
+        return Response(
+            {"detalhe": "Falha ao sincronizar permissões dos perfis SGP."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
 @extend_schema(tags=["Sistemas CoreSSO"])
 @api_view(["POST"])
 def extrair_sistemas(request: Request) -> Response:
