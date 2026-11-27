@@ -56,7 +56,7 @@ def _e_retriavel(exc: Exception) -> bool:
     """
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code in _STATUS_RETRIAVEIS
-    return isinstance(exc, (httpx.TransportError, httpx.TimeoutException))
+    return isinstance(exc, httpx.TransportError | httpx.TimeoutException)
 
 
 def _aguardar_nova_tentativa(exc: Exception, tentativa: int) -> None:
@@ -81,12 +81,16 @@ def enviar_lote(
     usuarios: list[dict],
     *,
     id_execucao: str,
+    sistemas_recuperacao_senha: list[dict] | None = None,
+    codigos_permissoes_sgp: list[dict] | None = None,
 ) -> dict:
     """Envia um lote de usuários para o token-ms com reintento exponencial.
 
     Args:
         usuarios: Lista de payloads de atributos de usuário.
         id_execucao: ID da execução ETL associada.
+        sistemas_recuperacao_senha: Seção opcional de sistemas de recuperação.
+        codigos_permissoes_sgp: Catálogo completo de códigos de permissão SGP.
 
     Returns:
         Resposta JSON do token-ms ou ``{"situacao": "ok"}`` se sem corpo.
@@ -101,6 +105,10 @@ def enviar_lote(
     """
     url = f"{settings.TOKEN_MS_URL.rstrip('/')}/api/v1/etl/push-batch"
     corpo = {"id_execucao": id_execucao, "usuarios": usuarios}
+    if sistemas_recuperacao_senha is not None:
+        corpo["sistemas_recuperacao_senha"] = sistemas_recuperacao_senha
+    if codigos_permissoes_sgp is not None:
+        corpo["codigos_permissoes_sgp"] = codigos_permissoes_sgp
 
     tentativa = 0
     while True:

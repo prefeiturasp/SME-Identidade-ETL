@@ -239,6 +239,19 @@ def construir_payload_kc(usuario: Any) -> dict[str, Any]:
     primeiro_nome = partes[0] if partes else ""
     sobrenome = " ".join(partes[1:]) if len(partes) > 1 else ""
 
+    atributos = {
+        "cpf": [(usuario.cpf or "").strip()],
+        "rf": [(getattr(usuario, "rf", None) or "").strip()],
+        "matricula": [(getattr(usuario, "matricula", None) or "").strip()],
+        "fonte": [usuario.fonte],
+        "tipo_usuario": [_inferir_tipo_usuario(usuario)],
+    }
+
+    id_coresso = getattr(usuario, "id_coresso", None)
+
+    if usuario.fonte == "coresso" and id_coresso:
+        atributos["id_coresso"] = [str(id_coresso)]
+
     return {
         "username": _resolver_username(usuario),
         "email": (usuario.email or "").strip(),
@@ -246,13 +259,7 @@ def construir_payload_kc(usuario: Any) -> dict[str, Any]:
         "lastName": sobrenome,
         "enabled": (usuario.situacao or "").lower() != "inativo",
         "emailVerified": False,
-        "attributes": {
-            "cpf": [(usuario.cpf or "").strip()],
-            "rf": [(getattr(usuario, "rf", None) or "").strip()],
-            "matricula": [(getattr(usuario, "matricula", None) or "").strip()],
-            "fonte": [usuario.fonte],
-            "tipo_usuario": [_inferir_tipo_usuario(usuario)],
-        },
+        "attributes": atributos,
         "realmRoles": _derivar_roles_realm(usuario),
         "groups": _derivar_grupos(usuario),
     }
@@ -570,6 +577,7 @@ _CAMPOS_HASH_EXTRACAO = (
     "cpf",
     "rf",
     "email",
+    "id_coresso",
     "situacao",
     "cargo",
     "funcao",
@@ -780,7 +788,12 @@ def _criar_usuario_kc(
 ) -> tuple[str, str]:
     kc_existente = _localizar_usuario_kc(admin, usuario, payload)
     if kc_existente:
-        _com_reintento(admin.update_user, kc_existente, payload)
+        payload_atualizado = _preservar_id_coresso(
+            admin,
+            kc_existente,
+            payload,
+        )
+        _com_reintento(admin.update_user, kc_existente, payload_atualizado)
         controle.id_destino = kc_existente
         return kc_existente, "atualizado"
 
@@ -806,7 +819,12 @@ def _criar_usuario_kc(
 def _atualizar_usuario_kc(
     admin: Any, payload: dict, controle: Any
 ) -> tuple[str, str]:
-    _com_reintento(admin.update_user, controle.id_destino, payload)
+    payload_atualizado = _preservar_id_coresso(
+        admin,
+        controle.id_destino,
+        payload,
+    )
+    _com_reintento(admin.update_user, controle.id_destino, payload_atualizado)
     controle.versao = (controle.versao or 1) + 1
     return controle.id_destino, "atualizado"
 
@@ -1027,6 +1045,14 @@ def provisionar_client_kc(
     uuid_existente = _com_reintento(admin.get_client_id, client_id)
 
     if uuid_existente:
+        atual = _com_reintento(admin.get_client, uuid_existente)
+        if atual.get("authorizationServicesEnabled") is True:
+            payload["authorizationServicesEnabled"] = True
+            payload["serviceAccountsEnabled"] = True
+            payload["attributes"] = {
+                **(atual.get("attributes") or {}),
+                **payload["attributes"],
+            }
         _com_reintento(admin.update_client, uuid_existente, payload)
         acao = "atualizado"
         kc_uuid = uuid_existente
@@ -1307,10 +1333,18 @@ def _resolver_conflito_email(
             email,
             dono.get("username"),
         )
+        kc_user_id = str(dono["id"])
+
+        payload_email = _preservar_id_coresso(
+            admin,
+            kc_user_id,
+            {"email": ""},
+        )
+
         _com_reintento(
             admin.update_user,
-            str(dono["id"]),
-            {"email": ""},
+            kc_user_id,
+            payload_email,
         )
         return payload
 
@@ -1496,7 +1530,11 @@ def _upsert_usuario_kc(
                     ", ".join(removidos),
                 )
 
-        payload_atualizado = {**payload, "username": username}
+        payload_atualizado = _preservar_id_coresso(
+            admin,
+            kc_id,
+            {**payload, "username": username},
+        )
         try:
             _com_reintento(admin.update_user, kc_id, payload_atualizado)
         except Exception:
@@ -1653,6 +1691,16 @@ def _upsert_coresso_kc(
     nome = dados_coresso.get("nome", "").strip()
     email = dados_coresso.get("email", "").strip()
     partes = nome.split()
+    id_coresso = str(dados_coresso.get("id_coresso") or "").strip()
+
+    atributos = {
+        "cpf": [cpf],
+        "rf": [login],
+        "fonte": ["coresso"],
+    }
+
+    if id_coresso:
+        atributos["id_coresso"] = [id_coresso]
 
     username = login if login else cpf
     payload = {
@@ -1662,11 +1710,7 @@ def _upsert_coresso_kc(
         "lastName": (" ".join(partes[1:]) if len(partes) > 1 else ""),
         "enabled": dados_coresso["situacao"] == "ativo",
         "emailVerified": False,
-        "attributes": {
-            "cpf": [cpf],
-            "rf": [login],
-            "fonte": ["coresso"],
-        },
+        "attributes": atributos,
     }
 
     kc_user_id, acao = _upsert_usuario_kc(admin, payload, login, username)
@@ -1968,4 +2012,44 @@ def conceder_acesso_kc(
         "username": username,
         "nome": nome,
         **resultado_roles,
+    }
+
+
+def _preservar_id_coresso(
+    admin: Any,
+    kc_user_id: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Preserva o identificador CoreSSO existente em uma atualização.
+
+    Mantém o valor recebido no payload quando ele estiver presente.
+    Caso contrário, recupera o identificador já armazenado no
+    Keycloak, sem modificar os demais dados enviados.
+
+    Args:
+        admin: Cliente administrativo do Keycloak.
+        kc_user_id: Identificador interno do usuário no Keycloak.
+        payload: Dados preparados para atualização.
+
+    Returns:
+        Payload contendo o identificador original, quando disponível.
+    """
+    atributos = payload.get("attributes") or {}
+
+    if atributos.get("id_coresso"):
+        return payload
+
+    conta = _com_reintento(admin.get_user, kc_user_id)
+    atributos_atuais = conta.get("attributes") or {}
+    id_coresso = atributos_atuais.get("id_coresso")
+
+    if not id_coresso:
+        return payload
+
+    return {
+        **payload,
+        "attributes": {
+            **atributos,
+            "id_coresso": id_coresso,
+        },
     }

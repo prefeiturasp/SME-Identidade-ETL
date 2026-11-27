@@ -17,6 +17,7 @@ class _UsuarioStagingBase(models.Model):
     rf = models.CharField(max_length=50, blank=True, null=True, db_index=True)
     nome = models.CharField(max_length=255, blank=True, null=True)
     email = models.CharField(max_length=255, blank=True, null=True)
+    id_coresso = models.UUIDField(blank=True, null=True)
     situacao = models.CharField(max_length=50, blank=True, null=True)
     detalhe_erro = models.TextField(blank=True, null=True)
     # situacao no pipeline: extraido → pronto → carregado / ignorado / erro

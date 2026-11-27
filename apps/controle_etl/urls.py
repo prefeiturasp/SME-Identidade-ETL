@@ -74,6 +74,18 @@ urlpatterns = [
         views.HealthCheckView.as_view(),
         name="etl-health",
     ),
+    # Permissões por perfil SGP
+    path(
+        "etl/permissoes-perfis-sgp/sincronizar/",
+        views.sincronizar_permissoes_perfis_sgp,
+        name="etl-permissoes-perfis-sgp-sincronizar",
+    ),
+    # Sistemas para recuperação de senha
+    path(
+        "etl/sistemas-recuperacao-senha/sincronizar/",
+        views.sincronizar_sistemas_recuperacao,
+        name="etl-sistemas-recuperacao-sincronizar",
+    ),
     # Sistemas e perfis CoreSSO → Keycloak
     path(
         "etl/sistemas/extrair/",
