@@ -54,6 +54,7 @@ digraph G {
 :maxdepth: 2
 
 arquitetura/visao_geral
+arquitetura/autenticacao_keycloak
 pipeline/index
 controle/index
 operacao/index
