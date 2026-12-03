@@ -74,11 +74,16 @@ urlpatterns = [
         views.HealthCheckView.as_view(),
         name="etl-health",
     ),
+    path(
+        "etl/autorizacao-sgp/sincronizar/",
+        views.sincronizar_autorizacao_sgp,
+        name="etl-autorizacao-sgp-sincronizar",
+    ),
     # Permissões por perfil SGP
     path(
-        "etl/permissoes-perfis-sgp/sincronizar/",
-        views.sincronizar_permissoes_perfis_sgp,
-        name="etl-permissoes-perfis-sgp-sincronizar",
+        "etl/permissoes-perfis-sgp/provisionar/",
+        views.provisionar_permissoes_perfis_sgp,
+        name="etl-permissoes-perfis-sgp-provisionar",
     ),
     # Sistemas para recuperação de senha
     path(

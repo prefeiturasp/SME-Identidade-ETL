@@ -142,18 +142,24 @@ def sincronizar_sistemas_recuperacao() -> dict:
         raise
 
 
-def sincronizar_permissoes_perfis_sgp() -> dict:
-    """Sincroniza autorização e publica o catálogo legado no MS-Token."""
+def provisionar_permissoes_perfis_sgp() -> dict:
+    """Provisiona as concessões SGP do CoreSSO no Keycloak.
+
+    Returns:
+        Totais de perfis, recursos e concessões provisionados.
+
+    Raises:
+        ValueError: Se os dados de autorização estiverem inconsistentes.
+        pyodbc.Error: Se a leitura do CoreSSO falhar.
+        KeycloakError: Se o provisionamento no Keycloak falhar.
+        django.db.DatabaseError: Se a persistência ou auditoria falhar.
+    """
     from django.db import transaction
 
-    from apps.controle_etl.cliente_token_ms import enviar_lote
     from apps.controle_etl.models import ExecucaoETL
     from apps.controle_etl.orquestrador_kc import obter_admin_keycloak
     from apps.controle_etl.services.autorizacao import ProvisionadorAutorizacao
-    from apps.extracao.tasks import (
-        extrair_autorizacao_sgp,
-        extrair_codigos_permissoes_sgp,
-    )
+    from apps.extracao.tasks import extrair_autorizacao_sgp
     from apps.staging.models import SistemaStaging
 
     execucao = ExecucaoETL.objects.create(
@@ -161,12 +167,11 @@ def sincronizar_permissoes_perfis_sgp() -> dict:
         tipo_disparo=ExecucaoETL.TipoDisparo.MANUAL,
         situacao=ExecucaoETL.Situacao.EXECUTANDO,
         iniciado_em=timezone.now(),
-        disparado_por="sincronizar_permissoes_perfis_sgp",
-        observacao="Autorizacao SGP e catalogo de codigos do EOL DB APOIO.",
+        disparado_por="provisionar_permissoes_perfis_sgp",
+        observacao="Provisionamento da autorização SGP no Keycloak.",
     )
     try:
         carga = extrair_autorizacao_sgp()
-        codigos = extrair_codigos_permissoes_sgp()
         execucao.total_extraido = len(carga["perfis"])
         execucao.save(update_fields=["total_extraido", "atualizado_em"])
         with transaction.atomic():
@@ -181,25 +186,10 @@ def sincronizar_permissoes_perfis_sgp() -> dict:
                 obter_admin_keycloak(), sistema
             )
             totais = provisionador.sincronizar(carga)
-            resultado = enviar_lote(
-                [],
-                id_execucao=str(execucao.id_execucao),
-                codigos_permissoes_sgp=codigos,
-            )
-            confirmacao = resultado.get("codigos_permissoes_sgp")
-            if not isinstance(confirmacao, dict):
-                raise ValueError("O MS-Token nao confirmou o catalogo.")
-            processados = confirmacao.get("processados")
-            if (
-                not isinstance(processados, int)
-                or isinstance(processados, bool)
-                or processados != len(codigos)
-            ):
-                raise ValueError("O MS-Token nao confirmou todos os codigos.")
             provisionador.definir_estado("pronto")
         execucao.total_carregado = totais["perfis"]
         execucao.marcar_finalizada(ExecucaoETL.Situacao.SUCESSO)
-        return {**totais, "catalogo": confirmacao}
+        return totais
     except Exception:
         execucao.total_erros = max(1, execucao.total_extraido)
         execucao.marcar_finalizada(ExecucaoETL.Situacao.FALHA)
