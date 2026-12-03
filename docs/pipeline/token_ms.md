@@ -1,5 +1,8 @@
 # Carga no token-ms
 
+Para a carga independente de parâmetros e mapeamentos SGP, consulte
+[Autorização e parâmetros SGP de APOIO](autorizacao_sgp.md).
+
 ## Objetivo
 
 Enviar atributos complementares de identidade (cargo, lotação, DRE/UE,

@@ -2,6 +2,18 @@
 
 Comandos Django definidos em `apps/controle_etl/management/commands/`.
 
+## sincronizar_autorizacao_sgp
+
+Extrai os grupos, relações, códigos e parâmetros de APOIO e publica um
+snapshot transacional no MS-Token, sem provisionar usuários no Keycloak.
+
+```bash
+python manage.py sincronizar_autorizacao_sgp
+```
+
+Consulte [Autorização e parâmetros SGP de APOIO](../pipeline/autorizacao_sgp.md)
+para configuração, regras de reconciliação e confirmação da carga.
+
 ---
 
 ## executar_etl
