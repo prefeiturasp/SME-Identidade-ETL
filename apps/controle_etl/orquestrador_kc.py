@@ -127,20 +127,21 @@ def _com_reintento(fn: Any, *args: Any, **kwargs: Any) -> Any:
 
 
 def obter_admin_keycloak(realm: str | None = None) -> Any:
-    """Retorna um cliente Keycloak Admin autenticado.
+    """Retorna um cliente Keycloak Admin autenticado via M2M.
 
     Args:
         realm: Realm de destino (padrão: KEYCLOAK_REALM do settings).
 
     Returns:
-        Instância de KeycloakAdmin conectada.
+        Instância de KeycloakAdmin autenticada via Service Account.
     """
     from keycloak import KeycloakAdmin
 
     return KeycloakAdmin(
         server_url=settings.KEYCLOAK_URL_SERVIDOR,
-        username=settings.KEYCLOAK_USUARIO_ADMIN,
-        password=settings.KEYCLOAK_SENHA_ADMIN,
+        client_id=settings.KEYCLOAK_ETL_CLIENT_ID,
+        client_secret_key=settings.KEYCLOAK_ETL_CLIENT_SECRET,
+        grant_type="client_credentials",
         realm_name=realm or settings.KEYCLOAK_REALM,
         user_realm_name="master",
         verify=settings.KEYCLOAK_VERIFICAR_SSL,
