@@ -64,9 +64,9 @@ As concessões de acesso continuam no provedor de autorização.
 
 ## Parâmetros
 
-Todos os registros de `public.parametros` são importados e disponibilizados
-no MS-Token, sem restrição por nome. Valores vazios, nulos e espaços são
-preservados, sem interpretação de CSV/JSON. A carga reconcilia o conjunto
+Os registros de `public.parametros` são importados e disponibilizados
+no MS-Token, exceto `tokenLimpaCache`, descartado na consulta de origem.
+Valores vazios, nulos e espaços são preservados, sem interpretação de CSV/JSON. A carga reconcilia o conjunto
 completo; parâmetros ausentes no snapshot são removidos do destino.
 
 ## Publicação e confirmação

@@ -1,5 +1,6 @@
 """Extração consistente e confirmação integral dos catálogos de APOIO."""
 
+import sqlite3
 from copy import deepcopy
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -131,6 +132,31 @@ def test_extracao_consistente_sem_limite_de_usuarios(settings: Any) -> None:
     conexao.close.assert_called_once()
     assert cursor.execute.call_count == 7
     assert cursor.execute.call_args.args == (queries.PARAMETROS,)
+
+
+def test_consulta_parametros_exclui_apenas_token_limpa_cache() -> None:
+    """Filtra o token operacional sem restringir os demais parâmetros."""
+    registros = [
+        ("tokenLimpaCache", "token-descartado"),
+        ("tokenLimpaCacheAdicional", "preservado"),
+        ("parametro_novo", "  valor livre  "),
+        ("parametro_nulo", None),
+        ("parametro_vazio", ""),
+    ]
+    conexao = sqlite3.connect(":memory:")
+    try:
+        conexao.execute("ATTACH DATABASE ':memory:' AS public")
+        conexao.execute(
+            "CREATE TABLE public.parametros (nome TEXT, valor TEXT)"
+        )
+        conexao.executemany(
+            "INSERT INTO public.parametros (nome, valor) VALUES (?, ?)",
+            registros,
+        )
+        resultado = conexao.execute(queries.PARAMETROS).fetchall()
+    finally:
+        conexao.close()
+    assert resultado == sorted(registros[1:])
 
 
 def test_falha_de_extracao_fecha_conexao_e_nao_retorna_parcial() -> None:

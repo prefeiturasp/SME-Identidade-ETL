@@ -27,7 +27,9 @@ CODIGOS_PERMISSOES_SGP = """
     FROM public.modulos WHERE idacao IN (1, 2, 3, 4) ORDER BY id
 """
 PARAMETROS = """
-    SELECT nome, valor FROM public.parametros ORDER BY nome
+    SELECT nome, valor FROM public.parametros
+    WHERE nome IS DISTINCT FROM 'tokenLimpaCache'
+    ORDER BY nome
 """
 
 SISTEMA_SGP = "SELECT sis_id, sis_nome FROM SYS_Sistema WHERE sis_id = 1000"
