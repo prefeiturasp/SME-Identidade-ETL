@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterable
+from typing import Any
 
 import httpx
 from django.conf import settings
@@ -84,39 +85,75 @@ def enviar_lote(
     sistemas_recuperacao_senha: list[dict] | None = None,
     codigos_permissoes_sgp: list[dict] | None = None,
 ) -> dict:
-    """Envia um lote de usuários para o token-ms com reintento exponencial.
+    """Publica atributos de usuários e as seções do contrato existente.
 
     Args:
-        usuarios: Lista de payloads de atributos de usuário.
-        id_execucao: ID da execução ETL associada.
-        sistemas_recuperacao_senha: Seção opcional de sistemas de recuperação.
-        codigos_permissoes_sgp: Catálogo completo de códigos de permissão SGP.
+        usuarios: Atributos complementares dos usuários.
+        id_execucao: Identificador da execução do ETL.
+        sistemas_recuperacao_senha: Sistemas de recuperação de senha.
+        codigos_permissoes_sgp: Códigos aceitos pelo contrato anterior.
 
     Returns:
-        Resposta JSON do token-ms ou ``{"situacao": "ok"}`` se sem corpo.
+        Confirmação retornada pelo MS-Token.
 
     Raises:
-        httpx.HTTPStatusError: Erro do token-ms — imediatamente se não
-            for retentável (ex.: 400/404), ou após esgotar as
-            tentativas em caso de falha transitória (ex.: 503).
-        httpx.TransportError: Após esgotar as tentativas por falha de
-            conexão.
-        httpx.TimeoutException: Após esgotar as tentativas por timeout.
+        httpx.HTTPError: Se a publicação falhar após os reintentos.
+        ValueError: Se a resposta não for um objeto JSON.
     """
-    url = f"{settings.TOKEN_MS_URL.rstrip('/')}/api/v1/etl/push-batch"
-    corpo = {"id_execucao": id_execucao, "usuarios": usuarios}
+    corpo: dict[str, Any] = {"id_execucao": id_execucao, "usuarios": usuarios}
     if sistemas_recuperacao_senha is not None:
         corpo["sistemas_recuperacao_senha"] = sistemas_recuperacao_senha
     if codigos_permissoes_sgp is not None:
         corpo["codigos_permissoes_sgp"] = codigos_permissoes_sgp
+    return _publicar_lote("etl/push-batch", corpo)
 
+
+def enviar_autorizacao_sgp(carga: dict, *, id_execucao: str) -> dict:
+    """Publica as tabelas SGP no endpoint dedicado do MS-Token.
+
+    Args:
+        carga: Tabelas de APOIO em campos separados, sem usuários.
+        id_execucao: Identificador da execução do ETL.
+
+    Returns:
+        Totais confirmados por tabela.
+
+    Raises:
+        httpx.HTTPError: Se a publicação falhar após os reintentos.
+        ValueError: Se a resposta não for um objeto JSON.
+    """
+    return _publicar_lote(
+        "autorizacao-sgp/push-batch/", {"id_execucao": id_execucao, **carga}
+    )
+
+
+def _publicar_lote(caminho: str, corpo: dict[str, Any]) -> dict:
+    """Envia um lote com autenticação e reintento exponencial.
+
+    Args:
+        caminho: Rota do MS-Token relativa à API v1.
+        corpo: Dados serializáveis enviados na requisição.
+
+    Returns:
+        Objeto JSON confirmado pelo destino.
+
+    Raises:
+        httpx.HTTPError: Se a publicação falhar após os reintentos.
+        ValueError: Se o corpo da resposta não for um objeto JSON.
+    """
+    url = f"{settings.TOKEN_MS_URL.rstrip('/')}/api/v1/{caminho}"
     tentativa = 0
     while True:
         try:
             with httpx.Client(timeout=settings.TOKEN_MS_TIMEOUT) as cliente:
                 resposta = cliente.post(url, json=corpo, headers=_cabecalhos())
             resposta.raise_for_status()
-            return resposta.json() if resposta.content else {"situacao": "ok"}
+            resultado = (
+                resposta.json() if resposta.content else {"situacao": "ok"}
+            )
+            if not isinstance(resultado, dict):
+                raise ValueError("O MS-Token retornou uma resposta inválida.")
+            return resultado
         except (
             httpx.TransportError,
             httpx.HTTPStatusError,
