@@ -1804,24 +1804,67 @@ class TestProvisionarRoleClientKc:
 
 
 class TestObterAdminKeycloak:
-    def test_usa_realm_informado(self) -> None:
-        from apps.controle_etl.orquestrador_kc import obter_admin_keycloak
+    """Testes da autenticação administrativa via Service Account."""
 
-        with patch("keycloak.KeycloakAdmin") as mock_admin_cls:
-            obter_admin_keycloak(realm="outro-realm")
+    @pytest.fixture(autouse=True)
+    def _configurar_m2m(self, settings: Any) -> None:
+        """Configura as credenciais M2M utilizadas nos testes."""
+        settings.KEYCLOAK_URL_SERVIDOR = "https://keycloak.local/"
+        settings.KEYCLOAK_REALM = "COTIC"
+        settings.KEYCLOAK_ETL_CLIENT_ID = "etl-m2m-teste"
+        settings.KEYCLOAK_ETL_CLIENT_SECRET = "secret-teste"
+        settings.KEYCLOAK_VERIFICAR_SSL = True
 
-        _, kwargs = mock_admin_cls.call_args
-        assert kwargs["realm_name"] == "outro-realm"
+    @pytest.mark.parametrize(
+        ("realm", "realm_esperado"),
+        [
+            (None, "COTIC"),
+            ("COTIC", "COTIC"),
+            ("outro-realm", "outro-realm"),
+        ],
+    )
+    def test_deve_instanciar_keycloak_admin(
+        self,
+        realm: str | None,
+        realm_esperado: str,
+    ) -> None:
+        """Deve instanciar o cliente administrativo via M2M."""
+        from apps.controle_etl.orquestrador_kc import (
+            obter_admin_keycloak,
+        )
 
-    def test_usa_realm_padrao_do_settings(self, settings: Any) -> None:
-        from apps.controle_etl.orquestrador_kc import obter_admin_keycloak
+        with patch("keycloak.KeycloakAdmin") as mock_admin:
+            resultado = obter_admin_keycloak(realm=realm)
 
-        settings.KEYCLOAK_REALM = "realm-padrao"
-        with patch("keycloak.KeycloakAdmin") as mock_admin_cls:
+        mock_admin.assert_called_once_with(
+            server_url="https://keycloak.local/",
+            client_id="etl-m2m-teste",
+            client_secret_key="secret-teste",
+            grant_type="client_credentials",
+            realm_name=realm_esperado,
+            user_realm_name="master",
+            verify=True,
+        )
+
+        assert resultado is mock_admin.return_value
+
+    @pytest.mark.parametrize("verificar_ssl", [True, False])
+    def test_preserva_configuracao_ssl(
+        self,
+        settings: Any,
+        verificar_ssl: bool,
+    ) -> None:
+        """Deve respeitar a configuração de verificação SSL."""
+        from apps.controle_etl.orquestrador_kc import (
+            obter_admin_keycloak,
+        )
+
+        settings.KEYCLOAK_VERIFICAR_SSL = verificar_ssl
+
+        with patch("keycloak.KeycloakAdmin") as mock_admin:
             obter_admin_keycloak()
 
-        _, kwargs = mock_admin_cls.call_args
-        assert kwargs["realm_name"] == "realm-padrao"
+        assert mock_admin.call_args.kwargs["verify"] == verificar_ssl
 
 
 # ------------------------------------------------------------------
