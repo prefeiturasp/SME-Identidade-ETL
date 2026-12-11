@@ -9,6 +9,7 @@ from uuid import UUID
 
 from django.conf import settings
 
+from apps.extracao.sql import autorizacao_sgp_queries as autorizacao_queries
 from apps.extracao.sql import grupos_e_permissoes_queries as queries
 from config import conexoes_db
 
@@ -20,11 +21,11 @@ def extrair_autorizacao_sgp() -> dict[str, Any]:
     conexao = conexoes_db.conectar_coresso()
     try:
         cursor = conexao.cursor()
-        cursor.execute(queries.SISTEMA_SGP)
+        cursor.execute(autorizacao_queries.SISTEMA_SGP)
         sistemas = list(cursor.fetchall())
         if len(sistemas) != 1:
             raise ValueError("Sistema SGP nao encontrado de forma unica.")
-        cursor.execute(queries.PERFIS_SGP)
+        cursor.execute(autorizacao_queries.PERFIS_SGP)
         perfis = [
             {
                 "id": str(UUID(str(g[0]))),
@@ -34,11 +35,11 @@ def extrair_autorizacao_sgp() -> dict[str, Any]:
             }
             for g in cursor.fetchall()
         ]
-        cursor.execute(queries.MODULOS_SGP)
+        cursor.execute(autorizacao_queries.MODULOS_SGP)
         modulos = [
             {"id": m[0], "nome": m[1], "pai": m[2]} for m in cursor.fetchall()
         ]
-        cursor.execute(queries.ACESSOS_PERFIS_SGP)
+        cursor.execute(autorizacao_queries.ACESSOS_PERFIS_SGP)
         ativos = {p["id"] for p in perfis if p["ativo"]}
         ids_modulos = {m["id"] for m in modulos}
         acessos: dict[tuple[str, int], set[int]] = {}
@@ -65,26 +66,6 @@ def extrair_autorizacao_sgp() -> dict[str, Any]:
                 for (p, m), acoes in sorted(acessos.items())
             ],
         }
-    finally:
-        conexao.close()
-
-
-def extrair_codigos_permissoes_sgp() -> list[dict[str, int]]:
-    """Lê os códigos legados associados a módulos no EOL DB APOIO.
-
-    Entradas sem módulo CoreSSO não correspondem a concessões do legado
-    e não integram o catálogo de tradução.
-    """
-    conexao = conexoes_db.conectar_eol_db_apoio()
-    try:
-        conexao.set_session(readonly=True)
-        with conexao.cursor() as cursor:
-            cursor.execute(queries.CODIGOS_PERMISSOES_SGP)
-            return [
-                {"codigo": c, "modulo_id": m, "acao": a}
-                for c, m, a in cursor.fetchall()
-                if m is not None
-            ]
     finally:
         conexao.close()
 

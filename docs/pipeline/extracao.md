@@ -132,36 +132,34 @@ atualizam as concessões e removem objetos obsoletos administrados por essa
 sincronização, preservando objetos externos e os vínculos de usuários às roles.
 A carga existente de sistemas preserva a autorização habilitada no client.
 
-Os códigos de `public.modulos`, no **EOL DB APOIO**, são enviados separadamente
-ao MS-Token, na seção opcional `codigos_permissoes_sgp` do `push-batch`.
-Esse catálogo permite ao Gateway converter módulo e ação para os códigos
-do contrato legado. Registros sem módulo CoreSSO são desconsiderados,
-pois não correspondem a concessões. O MS-Token não consulta o Keycloak.
+O provisionamento usa exclusivamente os dados do CoreSSO e o Keycloak.
+Os códigos de `public.modulos` de APOIO são enviados ao MS-Token pela
+[carga de autorização SGP](autorizacao_sgp.md), em um fluxo independente.
+O MS-Token não consulta o Keycloak.
 
-A sincronização é manual, sem limite `ETL_LOTE_MAXIMO` ou watermark. Reutiliza
-o staging de sistemas e perfis para registrar os identificadores provisionados.
-Use a API Key do ETL, sem corpo:
+O provisionamento é manual, sem limite `ETL_LOTE_MAXIMO` ou watermark.
+Reutiliza o staging de sistemas e perfis para registrar os identificadores
+provisionados. Use a API Key do ETL, sem corpo:
 
-```text
-POST /identidade-etl/api/v1/etl/permissoes-perfis-sgp/sincronizar/
+```http
+POST /identidade-etl/api/v1/etl/permissoes-perfis-sgp/provisionar/
 ```
 
 Ou o comando Django:
 
 ```bash
-python manage.py sincronizar_permissoes_perfis_sgp
+python manage.py provisionar_permissoes_perfis_sgp
 ```
 
-O retorno informa `perfis`, `recursos`, `concessoes` e os totais do
-`catalogo` confirmados pelo MS-Token. A execução é auditada na fonte
-`coresso`, com o identificador `sincronizar_permissoes_perfis_sgp`.
+O retorno informa `perfis`, `recursos` e `concessoes`. A execução é
+auditada na fonte `coresso`, com o identificador
+`provisionar_permissoes_perfis_sgp`.
 
 O client recebe `identidade.authz.status=carregando` durante a atualização
-e `pronto` após a confirmação do catálogo. Uma falha após o início do
-provisionamento mantém a consulta indisponível até uma nova carga concluída.
-Falhas na leitura de qualquer origem interrompem a carga antes do provisionamento.
+e `pronto` após concluir o provisionamento no Keycloak. Uma falha após o
+início mantém a consulta indisponível até uma nova carga concluída.
+Falhas na leitura do CoreSSO interrompem a carga antes do provisionamento.
 
-A conexão de apoio utiliza `ApiEolConnection` ou `API_EOL_DB_URL`.
-As integrações reutilizam `KEYCLOAK_*` e `TOKEN_MS_*`; o acesso administrativo
-ao Keycloak precisa permitir gerenciar os clients, roles e sua autorização.
+A integração reutiliza `KEYCLOAK_*`; o acesso administrativo ao Keycloak
+precisa permitir gerenciar os clients, roles e sua autorização.
 Não é necessária extensão no Keycloak.

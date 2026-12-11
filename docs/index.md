@@ -56,6 +56,7 @@ digraph G {
 arquitetura/visao_geral
 arquitetura/autenticacao_keycloak
 pipeline/index
+pipeline/autorizacao_sgp
 controle/index
 operacao/index
 api

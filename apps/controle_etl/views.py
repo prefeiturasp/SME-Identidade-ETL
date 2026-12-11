@@ -1052,38 +1052,80 @@ def sincronizar_sistemas_recuperacao(request: Request) -> Response:
 
 
 @extend_schema(
-    tags=["Permissões por perfil SGP"],
-    summary="Sincronizar permissões por perfil SGP",
+    tags=["Autorização SGP"],
+    summary="Sincronizar autorização e parâmetros SGP",
     description=(
-        "Atualiza as permissões dos perfis SGP no Keycloak e o catálogo "
-        "de códigos do EOL DB APOIO no MS-Token."
+        "Lê os grupos, cargos, funções, permissões e parâmetros de APOIO "
+        "e publica todos os conjuntos no MS-Token em uma única requisição, "
+        "com um campo por tabela. A execução é síncrona e auditada."
+    ),
+    request=None,
+    responses={200: OpenApiTypes.OBJECT, 502: OpenApiTypes.OBJECT},
+)
+@api_view(["POST"])
+def sincronizar_autorizacao_sgp(request: Request) -> Response:
+    """Sincroniza todos os dados de autorização SGP de APOIO.
+
+    Args:
+        request: Requisição autenticada por API Key, sem corpo obrigatório.
+
+    Returns:
+        Totais por tabela ou erro genérico de sincronização com status 502.
+    """
+    import httpx
+    import psycopg2
+
+    from apps.controle_etl.services.autorizacao_sgp import (
+        sincronizar_autorizacao_sgp as sincronizar,
+    )
+
+    try:
+        return Response(sincronizar())
+    except (httpx.HTTPError, psycopg2.Error, ValueError):
+        return Response(
+            {"detalhe": "Falha ao sincronizar autorização SGP."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+@extend_schema(
+    tags=["Permissões por perfil SGP"],
+    summary="Provisionar permissões por perfil SGP",
+    description=(
+        "Provisiona no Keycloak os perfis, módulos e concessões "
+        "de autorização do SGP extraídos do CoreSSO."
     ),
     request=None,
     responses={200: OpenApiTypes.OBJECT},
 )
 @api_view(["POST"])
-def sincronizar_permissoes_perfis_sgp(request: Request) -> Response:
-    """Sincroniza as concessões SGP e seu catálogo de códigos legados."""
+def provisionar_permissoes_perfis_sgp(request: Request) -> Response:
+    """Provisiona as concessões SGP no Keycloak.
+
+    Args:
+        request: Requisição autenticada por API Key, sem corpo obrigatório.
+
+    Returns:
+        Totais provisionados ou erro genérico com status 502.
+    """
     import httpx
-    import psycopg2
     import pyodbc
     from keycloak.exceptions import KeycloakError
 
     from apps.controle_etl.tasks import (
-        sincronizar_permissoes_perfis_sgp as sincronizar,
+        provisionar_permissoes_perfis_sgp as provisionar,
     )
 
     try:
-        return Response(sincronizar())
+        return Response(provisionar())
     except (
         httpx.HTTPError,
-        psycopg2.Error,
         pyodbc.Error,
         ValueError,
         KeycloakError,
     ):
         return Response(
-            {"detalhe": "Falha ao sincronizar permissões dos perfis SGP."},
+            {"detalhe": "Falha ao provisionar permissões dos perfis SGP."},
             status=status.HTTP_502_BAD_GATEWAY,
         )
 
