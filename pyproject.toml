@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "SME-Identidade-ETL"
-version = "0.1.0"
+version = "1.0.0"
 description = "Microsserviço ETL para ingestão, reconciliação e provisionamento de identidades SME-SP"
 readme = "README.md"
 requires-python = ">=3.12"
