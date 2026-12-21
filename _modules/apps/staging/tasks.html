@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -43,7 +43,9 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
@@ -83,6 +85,12 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">celery</span><span class="w"> </span><span class="kn">import</span> <span class="n">shared_task</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.staging.models</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">UsuarioAlunoStaging</span><span class="p">,</span>
+    <span class="n">UsuarioServidorStaging</span><span class="p">,</span>
+    <span class="n">UsuarioTerceiroStaging</span><span class="p">,</span>
+<span class="p">)</span>
+
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"etl_identidade"</span><span class="p">)</span>
 
 <span class="n">_MODELO_POR_TIPO</span> <span class="o">=</span> <span class="p">{</span>
@@ -96,6 +104,7 @@
     <span class="s2">"cpf"</span><span class="p">,</span>
     <span class="s2">"nome"</span><span class="p">,</span>
     <span class="s2">"email"</span><span class="p">,</span>
+    <span class="s2">"id_coresso"</span><span class="p">,</span>
     <span class="s2">"situacao"</span><span class="p">,</span>
     <span class="s2">"lotacao"</span><span class="p">,</span>
     <span class="s2">"lotacao_nome"</span><span class="p">,</span>
@@ -282,6 +291,28 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_validar_usuario</span><span class="p">(</span>
+    <span class="n">usuario</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">UsuarioAlunoStaging</span> <span class="o">|</span> <span class="n">UsuarioTerceiroStaging</span> <span class="o">|</span> <span class="n">UsuarioServidorStaging</span>
+    <span class="p">),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.staging.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_valid_cpf</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">nome</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"erro"</span><span class="p">,</span> <span class="s2">"nome e CPF ausentes"</span>
+
+    <span class="n">cpf_valido</span> <span class="o">=</span> <span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span> <span class="ow">and</span> <span class="n">is_valid_cpf</span><span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">cpf_valido</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"pronto"</span><span class="p">,</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">rf</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">matricula</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"erro"</span><span class="p">,</span> <span class="s2">"CPF inválido e RF e Matrícula ausentes"</span>
+
+    <span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="s2">"pronto"</span><span class="p">,</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="transformar_staging">
 <a class="viewcode-back" href="../../../api.html#apps.staging.tasks.transformar_staging">[documentos]</a>
 <span class="nd">@shared_task</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"staging.tasks.transformar_staging"</span><span class="p">)</span>
@@ -298,12 +329,6 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        Dicionário com totais por tipo de usuário.</span>
 <span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.staging.models</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: PLC0415</span>
-        <span class="n">UsuarioAlunoStaging</span><span class="p">,</span>
-        <span class="n">UsuarioServidorStaging</span><span class="p">,</span>
-        <span class="n">UsuarioTerceiroStaging</span><span class="p">,</span>
-    <span class="p">)</span>
-
     <span class="n">totais</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"servidor"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">"aluno"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
@@ -322,19 +347,19 @@
         <span class="n">prontos</span> <span class="o">=</span> <span class="n">erros</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">atualizacoes</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">usuario</span> <span class="ow">in</span> <span class="n">qs</span><span class="o">.</span><span class="n">iterator</span><span class="p">(</span><span class="n">chunk_size</span><span class="o">=</span><span class="mi">500</span><span class="p">):</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">nome</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span><span class="p">:</span>
-                <span class="n">usuario</span><span class="o">.</span><span class="n">situacao</span> <span class="o">=</span> <span class="s2">"erro"</span>
-                <span class="n">usuario</span><span class="o">.</span><span class="n">detalhe_erro</span> <span class="o">=</span> <span class="s2">"nome e CPF ausentes"</span>
+            <span class="n">situacao</span><span class="p">,</span> <span class="n">detalhe_erro</span> <span class="o">=</span> <span class="n">_validar_usuario</span><span class="p">(</span><span class="n">usuario</span><span class="p">)</span>
+            <span class="n">usuario</span><span class="o">.</span><span class="n">situacao</span> <span class="o">=</span> <span class="n">situacao</span>
+            <span class="k">if</span> <span class="n">situacao</span> <span class="o">==</span> <span class="s2">"erro"</span><span class="p">:</span>
+                <span class="n">usuario</span><span class="o">.</span><span class="n">detalhe_erro</span> <span class="o">=</span> <span class="n">detalhe_erro</span>
                 <span class="n">erros</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">usuario</span><span class="o">.</span><span class="n">situacao</span> <span class="o">=</span> <span class="s2">"pronto"</span>
                 <span class="n">prontos</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="n">atualizacoes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">usuario</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">atualizacoes</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">500</span><span class="p">:</span>
                 <span class="n">modelo</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">bulk_update</span><span class="p">(</span>
                     <span class="n">atualizacoes</span><span class="p">,</span>  <span class="c1"># type: ignore[arg-type]</span>
-                    <span class="p">[</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"detalhe_erro"</span><span class="p">],</span>
+                    <span class="p">[</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"detalhe_erro"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">],</span>
                     <span class="n">batch_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">atualizacoes</span> <span class="o">=</span> <span class="p">[]</span>
@@ -342,7 +367,7 @@
         <span class="k">if</span> <span class="n">atualizacoes</span><span class="p">:</span>
             <span class="n">modelo</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">bulk_update</span><span class="p">(</span>
                 <span class="n">atualizacoes</span><span class="p">,</span>  <span class="c1"># type: ignore[arg-type]</span>
-                <span class="p">[</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"detalhe_erro"</span><span class="p">],</span>
+                <span class="p">[</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"detalhe_erro"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">],</span>
                 <span class="n">batch_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
             <span class="p">)</span>
 
@@ -374,15 +399,18 @@
 <span class="sd">    """</span>
     <span class="n">vencedor_cpf</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">vencedor_rf</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">vencedor_matricula</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">for</span> <span class="n">registro</span> <span class="ow">in</span> <span class="n">registros</span><span class="p">:</span>
         <span class="n">prioridade</span> <span class="o">=</span> <span class="n">_PRIORIDADE_FONTE</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">registro</span><span class="p">[</span><span class="s2">"fonte"</span><span class="p">],</span> <span class="mi">99</span><span class="p">)</span>
         <span class="n">chave_cpf</span> <span class="o">=</span> <span class="p">(</span><span class="n">registro</span><span class="p">[</span><span class="s2">"cpf"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="n">chave_rf</span> <span class="o">=</span> <span class="p">(</span><span class="n">registro</span><span class="p">[</span><span class="s2">"rf"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">chave_matricula</span> <span class="o">=</span> <span class="p">(</span><span class="n">registro</span><span class="p">[</span><span class="s2">"matricula"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
         <span class="k">for</span> <span class="n">chave</span><span class="p">,</span> <span class="n">vencedores</span> <span class="ow">in</span> <span class="p">(</span>
             <span class="p">(</span><span class="n">chave_cpf</span><span class="p">,</span> <span class="n">vencedor_cpf</span><span class="p">),</span>
             <span class="p">(</span><span class="n">chave_rf</span><span class="p">,</span> <span class="n">vencedor_rf</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">chave_matricula</span><span class="p">,</span> <span class="n">vencedor_matricula</span><span class="p">),</span>
         <span class="p">):</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">chave</span><span class="p">:</span>
                 <span class="k">continue</span>
@@ -392,7 +420,8 @@
 
     <span class="n">ids_cpf</span> <span class="o">=</span> <span class="p">{</span><span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vencedor_cpf</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
     <span class="n">ids_rf</span> <span class="o">=</span> <span class="p">{</span><span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vencedor_rf</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
-    <span class="k">return</span> <span class="n">ids_cpf</span> <span class="o">|</span> <span class="n">ids_rf</span>
+    <span class="n">ids_matricula</span> <span class="o">=</span> <span class="p">{</span><span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vencedor_matricula</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
+    <span class="k">return</span> <span class="n">ids_cpf</span> <span class="o">|</span> <span class="n">ids_rf</span> <span class="o">|</span> <span class="n">ids_matricula</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_marcar_duplicatas</span><span class="p">(</span>
@@ -438,13 +467,13 @@
     <span class="n">total</span> <span class="o">=</span> <span class="n">base_qs</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>
 
     <span class="n">vencedores_ids</span> <span class="o">=</span> <span class="n">_resolver_vencedores</span><span class="p">(</span>
-        <span class="n">base_qs</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">)</span><span class="o">.</span><span class="n">iterator</span><span class="p">(</span>
+        <span class="n">base_qs</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">,</span> <span class="s2">"matricula"</span><span class="p">)</span><span class="o">.</span><span class="n">iterator</span><span class="p">(</span>
             <span class="n">chunk_size</span><span class="o">=</span><span class="n">_TAMANHO_LOTE_DEDUP</span>
         <span class="p">)</span>
     <span class="p">)</span>
     <span class="n">ignorados</span> <span class="o">=</span> <span class="n">_marcar_duplicatas</span><span class="p">(</span>
         <span class="n">modelo</span><span class="p">,</span>
-        <span class="n">base_qs</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">)</span><span class="o">.</span><span class="n">iterator</span><span class="p">(</span>
+        <span class="n">base_qs</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"cpf"</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">,</span> <span class="s2">"matricula"</span><span class="p">)</span><span class="o">.</span><span class="n">iterator</span><span class="p">(</span>
             <span class="n">chunk_size</span><span class="o">=</span><span class="n">_TAMANHO_LOTE_DEDUP</span>
         <span class="p">),</span>
         <span class="n">vencedores_ids</span><span class="p">,</span>

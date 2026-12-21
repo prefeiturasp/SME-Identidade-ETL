@@ -1,0 +1,221 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoreSSO → Keycloak &mdash; SME-Identidade ETL</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/translations.js?v=71a39b36"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../genindex.html" />
+    <link rel="search" title="Buscar" href="../search.html" />
+    <link rel="next" title="Carga no token-ms" href="token_ms.html" />
+    <link rel="prev" title="Provisionamento Keycloak" href="keycloak.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SME-Identidade-ETL
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">Pipeline ETL de Identidades</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="index.html#etapas">Etapas</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="extracao.html">Extração</a></li>
+<li class="toctree-l3"><a class="reference internal" href="staging.html">Staging</a></li>
+<li class="toctree-l3"><a class="reference internal" href="resolucao.html">Resolução de Identidade</a></li>
+<li class="toctree-l3"><a class="reference internal" href="keycloak.html">Provisionamento Keycloak</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">CoreSSO → Keycloak</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#equivalencia">Equivalência</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#identificadores-e-regras">Identificadores e regras</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#exemplo">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="token_ms.html">Carga no token-ms</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="index.html#fluxo-de-execucao">Fluxo de execução</a></li>
+<li class="toctree-l2"><a class="reference internal" href="index.html#mapeamento-de-tasks-por-etapa">Mapeamento de tasks por etapa</a></li>
+<li class="toctree-l2"><a class="reference internal" href="index.html#retry-e-tolerancia-a-falha">Retry e tolerância a falha</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controle/index.html">Controle e Auditoria de Execução</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../operacao/index.html">Operação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">Referência de código</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SME-Identidade-ETL</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Pipeline ETL de Identidades</a></li>
+      <li class="breadcrumb-item active">CoreSSO → Keycloak</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/pipeline/modelagem_coresso_keycloak.md.txt" rel="nofollow"> Ver código-fonte da página</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="coresso-keycloak">
+<h1>CoreSSO → Keycloak<a class="headerlink" href="#coresso-keycloak" title="Link para este cabeçalho"></a></h1>
+<p>O ETL transforma os dados do CoreSSO em usuários e autorização no realm
+definido por <code class="docutils literal notranslate"><span class="pre">KEYCLOAK_REALM</span></code>.</p>
+<section id="equivalencia">
+<h2>Equivalência<a class="headerlink" href="#equivalencia" title="Link para este cabeçalho"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>CoreSSO</p></th>
+<th class="head"><p>Keycloak</p></th>
+<th class="head"><p>Significado</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_Usuario</span></code> + <code class="docutils literal notranslate"><span class="pre">PES_Pessoa</span></code> + <code class="docutils literal notranslate"><span class="pre">PES_PessoaDocumento</span></code></p></td>
+<td><p><strong>User</strong></p></td>
+<td><p>Conta com nome, e-mail, CPF e situação de acesso.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_Sistema</span></code></p></td>
+<td><p><strong>Client</strong></p></td>
+<td><p>Aplicação à qual pertencem os perfis e módulos.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_Grupo</span></code></p></td>
+<td><p><strong>Client Role</strong></p></td>
+<td><p>Perfil de acesso dentro da aplicação.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_UsuarioGrupo</span></code></p></td>
+<td><p><strong>Role mapping</strong> do usuário</p></td>
+<td><p>Atribuição do perfil ao usuário no client correspondente.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_Modulo</span></code></p></td>
+<td><p><strong>Resource</strong></p></td>
+<td><p>Funcionalidade protegida da aplicação.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grp_consultar</span></code>, <code class="docutils literal notranslate"><span class="pre">grp_inserir</span></code>, <code class="docutils literal notranslate"><span class="pre">grp_excluir</span></code>, <code class="docutils literal notranslate"><span class="pre">grp_alterar</span></code></p></td>
+<td><p><strong>Scopes</strong> <code class="docutils literal notranslate"><span class="pre">consultar</span></code>, <code class="docutils literal notranslate"><span class="pre">inserir</span></code>, <code class="docutils literal notranslate"><span class="pre">excluir</span></code>, <code class="docutils literal notranslate"><span class="pre">alterar</span></code></p></td>
+<td><p>Ações possíveis sobre um módulo.</p></td>
+</tr>
+<tr class="row-even"><td><p>Perfil de <code class="docutils literal notranslate"><span class="pre">SYS_Grupo</span></code></p></td>
+<td><p><strong>Role-based Policy</strong></p></td>
+<td><p>Condição que exige a role daquele perfil.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_GrupoPermissao</span></code> — perfil + módulo + ações concedidas</p></td>
+<td><p><strong>Scope-based Permission</strong></p></td>
+<td><p>Liga a policy do perfil ao resource e aos scopes permitidos.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SYS_Visao</span></code> + <code class="docutils literal notranslate"><span class="pre">SYS_VisaoModulo</span></code></p></td>
+<td><p>Filtro na extração</p></td>
+<td><p>Delimitam os módulos elegíveis para o perfil; não geram objetos próprios.</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Escopo atual:</strong> usuários, clients e client roles atendem aos sistemas
+extraídos. A carga de resources, scopes, policies e permissions está
+implementada para o <strong>SGP (<code class="docutils literal notranslate"><span class="pre">sis_id</span> <span class="pre">=</span> <span class="pre">1000</span></code>)</strong>.</p>
+</section>
+<section id="identificadores-e-regras">
+<h2>Identificadores e regras<a class="headerlink" href="#identificadores-e-regras" title="Link para este cabeçalho"></a></h2>
+<ul class="simple">
+<li><p>O Keycloak gera seus próprios IDs. Os IDs de origem ficam nos atributos
+<code class="docutils literal notranslate"><span class="pre">coresso_sis_id</span></code> do client, <code class="docutils literal notranslate"><span class="pre">coresso_gru_id</span></code> da role e <code class="docutils literal notranslate"><span class="pre">coresso_mod_id</span></code>
+do resource. A role também mantém <code class="docutils literal notranslate"><span class="pre">coresso_vis_id</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mod_idPai</span></code> determina o atributo <code class="docutils literal notranslate"><span class="pre">modulo_raiz</span></code> do resource. Os módulos
+permanecem como resources individuais; o endpoint legado retorna apenas raízes.</p></li>
+<li><p>Somente perfis ativos recebem concessões. Uma nova carga atualiza as ações
+e remove concessões revogadas administradas pelo ETL, preservando as roles
+e os vínculos dos usuários.</p></li>
+<li><p>O grupo de acesso do CoreSSO equivale a uma <strong>client role</strong>. Os <strong>Groups</strong>
+organizacionais e as <strong>realm roles</strong> de cargo/função pertencem a outras
+regras do ETL.</p></li>
+</ul>
+</section>
+<section id="exemplo">
+<h2>Exemplo<a class="headerlink" href="#exemplo" title="Link para este cabeçalho"></a></h2>
+<p>Se o perfil <strong>Gestor</strong> pode consultar e alterar o módulo <strong>Alunos</strong>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>User → role Gestor → policy do Gestor
+                           ↓
+                 permission Gestor + Alunos
+                           ↓
+                 resource Alunos
+                 scopes: consultar, alterar
+</pre></div>
+</div>
+<p>Os códigos numéricos exigidos pelo legado vêm de <code class="docutils literal notranslate"><span class="pre">public.modulos</span></code>, no
+<strong>EOL DB APOIO</strong>, e ficam no <strong>MS-Token</strong>. O Gateway consulta as concessões
+no Keycloak e solicita ao MS-Token a tradução de módulo + ação para esses códigos.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
+        <a href="keycloak.html" class="btn btn-neutral float-left" title="Provisionamento Keycloak" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
+        <a href="token_ms.html" class="btn btn-neutral float-right" title="Carga no token-ms" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais .</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=2346ddef"></script>
+      <script src="_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/translations.js?v=71a39b36"></script>
@@ -45,7 +45,9 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul>
 <li class="toctree-l1"><a class="reference internal" href="arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Referência de código</a></li>
@@ -133,11 +135,27 @@ digraph G {
 <li class="toctree-l2"><a class="reference internal" href="arquitetura/visao_geral.html#principio-de-idempotencia">Princípio de idempotência</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html#objetivo">Objetivo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html#configuracao">Configuração</a></li>
+<li class="toctree-l2"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html#fluxo-de-autenticacao">Fluxo de autenticação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="arquitetura/autenticacao_keycloak.html#permissoes-administrativas">Permissões administrativas</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="pipeline/index.html">Pipeline ETL de Identidades</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="pipeline/index.html#etapas">Etapas</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pipeline/index.html#fluxo-de-execucao">Fluxo de execução</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pipeline/index.html#mapeamento-de-tasks-por-etapa">Mapeamento de tasks por etapa</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pipeline/index.html#retry-e-tolerancia-a-falha">Retry e tolerância a falha</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#objetivo">Objetivo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#executar">Executar</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#origem-transformacao-e-destino">Origem, transformação e destino</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#parametros">Parâmetros</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#publicacao-e-confirmacao">Publicação e confirmação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pipeline/autorizacao_sgp.html#consumo">Consumo</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="controle/index.html">Controle e Auditoria de Execução</a><ul>

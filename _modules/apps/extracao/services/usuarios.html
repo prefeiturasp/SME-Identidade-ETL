@@ -1,0 +1,633 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>apps.extracao.services.usuarios &mdash; SME-Identidade ETL</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../../_static/translations.js?v=71a39b36"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../../../../genindex.html" />
+    <link rel="search" title="Buscar" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            SME-Identidade-ETL
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../controle/index.html">Controle e Auditoria de Execução</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../operacao/index.html">Operação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api.html">Referência de código</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">SME-Identidade-ETL</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Código do módulo</a></li>
+      <li class="breadcrumb-item active">apps.extracao.services.usuarios</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Código-fonte para apps.extracao.services.usuarios</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Extração de usuários e vínculos do SE1426 e CoreSSO."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">django.conf</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.extracao.dtos</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegistroIdentidade</span><span class="p">,</span> <span class="n">VinculoServidor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.extracao.services.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BaseETLService</span><span class="p">,</span>
+    <span class="n">_paginar_api</span><span class="p">,</span>
+    <span class="n">_sanitizar_cpf</span><span class="p">,</span>
+    <span class="n">_sanitizar_email</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.extracao.sql</span><span class="w"> </span><span class="kn">import</span> <span class="n">usuarios_queries</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">config</span><span class="w"> </span><span class="kn">import</span> <span class="n">conexoes_db</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"etl_identidade"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="Se1426Service">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.services.usuarios.Se1426Service">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Se1426Service</span><span class="p">(</span><span class="n">BaseETLService</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extrai servidores e vínculos do SE1426 por SQL ou API."""</span>
+
+    <span class="n">fonte</span> <span class="o">=</span> <span class="s2">"se1426"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_extrair_registros</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">desde</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">settings</span><span class="o">.</span><span class="n">SE1426_DB_SERVIDOR</span><span class="p">:</span>
+            <span class="n">filtro</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_SERVIDORES_ATIVOS_SE1426</span>
+                <span class="k">if</span> <span class="n">apenas_ativos</span>
+                <span class="k">else</span> <span class="s2">""</span>
+            <span class="p">)</span>
+            <span class="k">yield from</span> <span class="n">extrair_servidor_serap_se1426</span><span class="p">(</span><span class="n">filtro</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">yield from</span> <span class="n">_extrair_se1426_api</span><span class="p">(</span><span class="n">desde</span><span class="o">=</span><span class="n">desde</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="extrair_vinculos_se1426">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.services.usuarios.extrair_vinculos_se1426">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extrair_vinculos_se1426</span><span class="p">(</span>
+    <span class="n">data_referencia</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Lê servidores sem confirmar avanço do watermark."""</span>
+    <span class="k">yield from</span> <span class="n">Se1426Service</span><span class="p">()</span><span class="o">.</span><span class="n">extrair</span><span class="p">(</span><span class="n">data_referencia</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extrair_vinculos_servidor_se1426</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">VinculoServidor</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Extrai os vínculos funcionais vigentes de todos os servidores.</span>
+
+<span class="sd">    Roda uma consulta por tipo de vínculo (cargo base, cargo sobreposto</span>
+<span class="sd">    e função/atividade) trazendo todos os servidores de uma vez, em vez</span>
+<span class="sd">    de uma consulta por RF — evita repetir a consulta para cada</span>
+<span class="sd">    servidor durante a extração de identidade.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Vínculos agrupados por RF, para anexar a cada</span>
+<span class="sd">        ``RegistroIdentidade`` correspondente durante a extração de</span>
+<span class="sd">        identidade.</span>
+<span class="sd">    """</span>
+    <span class="n">vinculos_por_rf</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">VinculoServidor</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_se1426</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+        <span class="k">for</span> <span class="p">(</span>
+            <span class="n">tipo_vinculo</span><span class="p">,</span>
+            <span class="n">consulta</span><span class="p">,</span>
+        <span class="p">)</span> <span class="ow">in</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">VINCULOS_SERVIDOR_SE1426</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">)</span>
+            <span class="n">colunas</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">description</span><span class="p">]</span>
+            <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+                <span class="n">linhas</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchmany</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">ETL_CHUNK_SIZE</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">linhas</span><span class="p">:</span>
+                    <span class="k">break</span>
+                <span class="k">for</span> <span class="n">linha</span> <span class="ow">in</span> <span class="n">linhas</span><span class="p">:</span>
+                    <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">colunas</span><span class="p">,</span> <span class="n">linha</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+                    <span class="n">rf</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rf"</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">rf</span><span class="p">:</span>
+                        <span class="k">continue</span>
+                    <span class="n">vinculos_por_rf</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rf</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="n">VinculoServidor</span><span class="p">(</span>
+                            <span class="n">tipo_vinculo</span><span class="o">=</span><span class="n">tipo_vinculo</span><span class="p">,</span>
+                            <span class="n">codigo_vinculo_origem</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span>
+                                <span class="n">item</span><span class="p">[</span><span class="s2">"codigo_vinculo_origem"</span><span class="p">]</span>
+                            <span class="p">),</span>
+                            <span class="n">cargo_codigo</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cargo_codigo"</span><span class="p">),</span>
+                            <span class="n">cargo_nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cargo_nome"</span><span class="p">),</span>
+                            <span class="n">unidade_codigo</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unidade_codigo"</span><span class="p">),</span>
+                            <span class="n">unidade_nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unidade_nome"</span><span class="p">),</span>
+                            <span class="n">dre_codigo</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dre_codigo"</span><span class="p">),</span>
+                            <span class="n">situacao</span><span class="o">=</span><span class="p">(</span>
+                                <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span>
+                            <span class="p">),</span>
+                            <span class="n">vigente</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">vinculos_por_rf</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">extrair_servidor_serap_se1426</span><span class="p">(</span>
+    <span class="n">filtro_where_apenas_ativos</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Extrai servidores do SE1426 via SQL Server (read-only).</span>
+
+<span class="sd">    A view ``v_servidor_sme_serap`` não expõe coluna de data de</span>
+<span class="sd">    atualização — sem suporte a filtro incremental por enquanto;</span>
+<span class="sd">    a extração sempre traz a base completa.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        filtro_where_apenas_ativos: Cláusula ``WHERE`` para filtrar por</span>
+<span class="sd">          apenas ativos (ou string vazia).</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        RegistroIdentidade para cada servidor encontrado, com os</span>
+<span class="sd">        vínculos funcionais vigentes (cargo base, sobreposto e</span>
+<span class="sd">        função/atividade) já anexados em ``vinculos``.</span>
+<span class="sd">    """</span>
+    <span class="c1"># v_servidor_sme_serap traz 2 linhas para ~16% dos RFs (Ativo +</span>
+    <span class="c1"># Inativo, mesmo cadastro repetido só com a situação diferente —</span>
+    <span class="c1"># confirmado por inspeção direta contra o SE1426; não é efeito do</span>
+    <span class="c1"># LEFT JOIN abaixo). ROW_NUMBER() prioriza Ativo, para extrair uma</span>
+    <span class="c1"># única linha por RF — sem isso, cada RF duplicado geraria dois</span>
+    <span class="c1"># RegistroIdentidade recebendo a mesma lista de vínculos, dobrando</span>
+    <span class="c1"># staging/payload sem necessidade.</span>
+    <span class="n">consulta</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">SERVIDORES_SERAP_SE1426</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+        <span class="n">filtro_where_apenas_ativos</span><span class="o">=</span><span class="n">filtro_where_apenas_ativos</span>
+    <span class="p">)</span>
+
+    <span class="n">vinculos_por_rf</span> <span class="o">=</span> <span class="n">_extrair_vinculos_servidor_se1426</span><span class="p">()</span>
+
+    <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_se1426</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+        <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">)</span>
+        <span class="n">colunas</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">description</span><span class="p">]</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">linhas</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchmany</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">ETL_CHUNK_SIZE</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">linhas</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="k">for</span> <span class="n">linha</span> <span class="ow">in</span> <span class="n">linhas</span><span class="p">:</span>
+                <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">colunas</span><span class="p">,</span> <span class="n">linha</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+                <span class="n">rf</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rf"</span><span class="p">)</span>
+                <span class="k">yield</span> <span class="n">RegistroIdentidade</span><span class="p">(</span>
+                    <span class="n">fonte</span><span class="o">=</span><span class="s2">"se1426"</span><span class="p">,</span>
+                    <span class="n">tipo</span><span class="o">=</span><span class="s2">"servidor"</span><span class="p">,</span>
+                    <span class="n">rf</span><span class="o">=</span><span class="n">rf</span><span class="p">,</span>
+                    <span class="n">nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nome"</span><span class="p">),</span>
+                    <span class="n">cpf</span><span class="o">=</span><span class="n">_sanitizar_cpf</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">)),</span>
+                    <span class="n">email</span><span class="o">=</span><span class="n">_sanitizar_email</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)),</span>
+                    <span class="n">situacao</span><span class="o">=</span><span class="p">((</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">),</span>
+                    <span class="n">vinculos</span><span class="o">=</span><span class="p">(</span><span class="n">vinculos_por_rf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">rf</span><span class="p">),</span> <span class="p">[])</span> <span class="k">if</span> <span class="n">rf</span> <span class="k">else</span> <span class="p">[]),</span>
+                    <span class="n">dados_extras</span><span class="o">=</span><span class="p">{</span>
+                        <span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+                        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="p">},</span>
+                <span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extrair_se1426_api</span><span class="p">(</span>
+    <span class="n">desde</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Extrai servidores do SE1426 via API REST (fallback).</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        RegistroIdentidade para cada servidor encontrado.</span>
+<span class="sd">    """</span>
+    <span class="n">url_base</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">SE1426_API_URL</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="n">cabecalhos</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">SE1426_API_TOKEN</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_paginar_api</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">url_base</span><span class="si">}</span><span class="s2">/servidores/"</span><span class="p">,</span>
+        <span class="n">cabecalhos</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">.</span><span class="n">SE1426_API_TIMEOUT</span><span class="p">,</span>
+        <span class="n">desde</span><span class="p">,</span>
+        <span class="s2">"SE1426"</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="k">yield</span> <span class="n">RegistroIdentidade</span><span class="p">(</span>
+            <span class="n">fonte</span><span class="o">=</span><span class="s2">"se1426"</span><span class="p">,</span>
+            <span class="n">tipo</span><span class="o">=</span><span class="s2">"servidor"</span><span class="p">,</span>
+            <span class="n">rf</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rf"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cd_registro_funcional"</span><span class="p">),</span>
+            <span class="n">nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nm_pessoa"</span><span class="p">),</span>
+            <span class="n">cpf</span><span class="o">=</span><span class="n">_sanitizar_cpf</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cd_cpf_pessoa"</span><span class="p">)),</span>
+            <span class="n">email</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">),</span>
+            <span class="n">situacao</span><span class="o">=</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">dados_extras</span><span class="o">=</span><span class="n">item</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">buscar_complemento_se1426</span><span class="p">(</span><span class="n">rf</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Busca dados complementares de um servidor no SE1426.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rf: Registro Funcional do servidor.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict com ``email``, ``cpf``, ``nome`` ou None.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">settings</span><span class="o">.</span><span class="n">SE1426_DB_SERVIDOR</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">rf</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">consulta</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">COMPLEMENTO_SERVIDOR_SE1426</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_se1426</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+            <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">,</span> <span class="p">(</span><span class="n">rf</span><span class="o">.</span><span class="n">strip</span><span class="p">(),))</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">row</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"rf"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                <span class="s2">"nome"</span><span class="p">:</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                <span class="s2">"cpf"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                <span class="s2">"email"</span><span class="p">:</span> <span class="n">_sanitizar_email</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"SE1426: falha ao buscar RF '</span><span class="si">%s</span><span class="s2">': </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">rf</span><span class="p">,</span>
+            <span class="n">exc</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<div class="viewcode-block" id="CoreSSOService">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.services.usuarios.CoreSSOService">[documentos]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CoreSSOService</span><span class="p">(</span><span class="n">BaseETLService</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Extrai identidades do CoreSSO por SQL ou API."""</span>
+
+    <span class="n">fonte</span> <span class="o">=</span> <span class="s2">"coresso"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_extrair_registros</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">desde</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_DB_SERVIDOR</span><span class="p">:</span>
+            <span class="k">yield from</span> <span class="n">_extrair_coresso_sql</span><span class="p">(</span><span class="n">desde</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_API_URL</span><span class="p">:</span>
+            <span class="k">yield from</span> <span class="n">_extrair_coresso_api</span><span class="p">(</span><span class="n">desde</span><span class="o">=</span><span class="n">desde</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"CoreSSO: sem configuração de banco ou API."</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="extrair_coresso">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.services.usuarios.extrair_coresso">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extrair_coresso</span><span class="p">(</span>
+    <span class="n">data_referencia</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Lê usuários sem confirmar avanço do watermark."""</span>
+    <span class="k">yield from</span> <span class="n">CoreSSOService</span><span class="p">()</span><span class="o">.</span><span class="n">extrair</span><span class="p">(</span><span class="n">data_referencia</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">)</span></div>
+
+
+
+<span class="n">_TDO_ID_CPF</span> <span class="o">=</span> <span class="s2">"2CEEED03-63EB-E011-9B36-00155D033206"</span>
+
+
+<span class="n">_TAMANHO_LOTE_IDENTIFICADORES</span> <span class="o">=</span> <span class="mi">200</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_registro_coresso_de_linha</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RegistroIdentidade</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Monta um RegistroIdentidade a partir de uma linha da consulta SQL.</span>
+
+<span class="sd">    Compartilhado entre a extração incremental (`_extrair_coresso_sql`)</span>
+<span class="sd">    e a extração pontual por identificadores (usada para reprocessar</span>
+<span class="sd">    clientes com `token_ms_pendente=True` cujo staging já foi limpo).</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">RegistroIdentidade</span><span class="p">(</span>
+        <span class="n">fonte</span><span class="o">=</span><span class="s2">"coresso"</span><span class="p">,</span>
+        <span class="n">tipo</span><span class="o">=</span><span class="s2">"terceiro"</span><span class="p">,</span>
+        <span class="n">cpf</span><span class="o">=</span><span class="n">_sanitizar_cpf</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">)),</span>
+        <span class="n">nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nome"</span><span class="p">),</span>
+        <span class="n">email</span><span class="o">=</span><span class="n">_sanitizar_email</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)),</span>
+        <span class="n">id_coresso</span><span class="o">=</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"id_coresso"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id_coresso"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">),</span>
+        <span class="n">situacao</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"ativo"</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"1"</span>
+            <span class="k">else</span> <span class="s2">"inativo"</span>
+        <span class="p">),</span>
+        <span class="n">tipo_acesso</span><span class="o">=</span><span class="s2">"legado-coresso"</span><span class="p">,</span>
+        <span class="n">dados_extras</span><span class="o">=</span><span class="p">{</span>
+            <span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"dt_atualizacao"</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_consultar_coresso_sql</span><span class="p">(</span><span class="n">filtro_where</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Executa a consulta base do CoreSSO com um filtro WHERE customizado.</span>
+
+<span class="sd">    Compartilha a mesma CTE com ``ROW_NUMBER`` (proteção contra CPF</span>
+<span class="sd">    duplicado em ``PES_PessoaDocumento``) entre a extração incremental</span>
+<span class="sd">    e a extração pontual por identificadores.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        filtro_where: Cláusula ``WHERE`` completa (ou string vazia).</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        Dict por linha, com as colunas ``login``, ``cpf``, ``nome``,</span>
+<span class="sd">        ``email``, ``situacao``, ``dt_atualizacao``.</span>
+<span class="sd">    """</span>
+    <span class="n">consulta</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">USUARIOS_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+        <span class="n">_TDO_ID_CPF</span><span class="o">=</span><span class="n">_TDO_ID_CPF</span><span class="p">,</span> <span class="n">filtro_where</span><span class="o">=</span><span class="n">filtro_where</span>
+    <span class="p">)</span>
+
+    <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_coresso</span><span class="p">()</span>
+    <span class="n">conn</span><span class="o">.</span><span class="n">timeout</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_DB_TIMEOUT</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+        <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">)</span>
+        <span class="n">colunas</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">description</span><span class="p">]</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">linhas</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchmany</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">ETL_CHUNK_SIZE</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">linhas</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="k">for</span> <span class="n">linha</span> <span class="ow">in</span> <span class="n">linhas</span><span class="p">:</span>
+                <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">colunas</span><span class="p">,</span> <span class="n">linha</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extrair_coresso_sql</span><span class="p">(</span>
+    <span class="n">desde</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Extrai usuários legados do CoreSSO via SQL Server (read-only).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        desde: Data mínima de alteração para extração incremental</span>
+<span class="sd">            (filtra por ``usu_dataAlteracao``); None extrai tudo.</span>
+<span class="sd">        apenas_ativos: Se True, filtra apenas registros ativos.</span>
+<span class="sd">            (filtra por ``usu_situacao = 1``)</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        RegistroIdentidade para cada usuário encontrado.</span>
+<span class="sd">    """</span>
+    <span class="n">filtro_where</span> <span class="o">=</span> <span class="s2">""</span>
+
+    <span class="k">if</span> <span class="n">desde</span><span class="p">:</span>
+        <span class="n">dt</span> <span class="o">=</span> <span class="n">desde</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">filtro_where</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_USUARIOS_ALTERADOS_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">dt</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">apenas_ativos</span><span class="p">:</span>
+        <span class="n">filtro_where</span> <span class="o">+=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_USUARIOS_ATIVOS_CORESSO</span>
+
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_consultar_coresso_sql</span><span class="p">(</span><span class="n">filtro_where</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="n">_registro_coresso_de_linha</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extrair_coresso_por_identificadores</span><span class="p">(</span>
+    <span class="n">identificadores</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Reextrai pontualmente usuários do CoreSSO por CPF ou login/RF.</span>
+
+<span class="sd">    Usada quando um cliente está pendente de reprocessamento</span>
+<span class="sd">    (``ControleProvisionamento.token_ms_pendente=True`` ou hash</span>
+<span class="sd">    desatualizado) mas seu staging já foi removido pela limpeza</span>
+<span class="sd">    periódica (``task_identidade_limpar_staging``) — busca em LOTE</span>
+<span class="sd">    (não um SELECT por pessoa) para não sobrecarregar o CoreSSO nem</span>
+<span class="sd">    o pipeline com uma consulta por cliente.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        identificadores: Lista de CPFs (só dígitos) ou logins/RF.</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        RegistroIdentidade para cada usuário encontrado — clientes sem</span>
+<span class="sd">        correspondência no CoreSSO simplesmente não aparecem no</span>
+<span class="sd">        resultado (não é erro; o chamador decide o que fazer com os</span>
+<span class="sd">        que sobraram sem retorno).</span>
+<span class="sd">    """</span>
+    <span class="n">identificadores_validos</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">identificadores</span> <span class="k">if</span> <span class="n">i</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">inicio</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span>
+        <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">identificadores_validos</span><span class="p">),</span> <span class="n">_TAMANHO_LOTE_IDENTIFICADORES</span>
+    <span class="p">):</span>
+        <span class="n">sublote</span> <span class="o">=</span> <span class="n">identificadores_validos</span><span class="p">[</span>
+            <span class="n">inicio</span> <span class="p">:</span> <span class="n">inicio</span> <span class="o">+</span> <span class="n">_TAMANHO_LOTE_IDENTIFICADORES</span>
+        <span class="p">]</span>
+        <span class="c1"># Identificadores vêm de ControleProvisionamento.id_origem (dado</span>
+        <span class="c1"># interno, nunca input de usuário) — ainda assim, escapa aspas</span>
+        <span class="c1"># simples para evitar quebrar a query caso algum valor legado</span>
+        <span class="c1"># contenha caracteres inesperados.</span>
+        <span class="n">valores</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="s2">"'"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">ident</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"''"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"'"</span> <span class="k">for</span> <span class="n">ident</span> <span class="ow">in</span> <span class="n">sublote</span>
+        <span class="p">)</span>
+        <span class="n">filtro</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_IDENTIFICADORES_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">valores</span><span class="o">=</span><span class="n">valores</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_consultar_coresso_sql</span><span class="p">(</span><span class="n">filtro</span><span class="p">):</span>
+            <span class="k">yield</span> <span class="n">_registro_coresso_de_linha</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extrair_coresso_api</span><span class="p">(</span>
+    <span class="n">desde</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">RegistroIdentidade</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Extrai usuários do CoreSSO via API REST (fallback).</span>
+
+<span class="sd">    Yields:</span>
+<span class="sd">        RegistroIdentidade para cada usuário encontrado.</span>
+<span class="sd">    """</span>
+    <span class="n">url_base</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_API_URL</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="n">cabecalhos</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_API_TOKEN</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_paginar_api</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">url_base</span><span class="si">}</span><span class="s2">/usuarios/"</span><span class="p">,</span>
+        <span class="n">cabecalhos</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_DB_TIMEOUT</span><span class="p">,</span>
+        <span class="n">desde</span><span class="p">,</span>
+        <span class="s2">"CoreSSO"</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="k">yield</span> <span class="n">RegistroIdentidade</span><span class="p">(</span>
+            <span class="n">fonte</span><span class="o">=</span><span class="s2">"coresso"</span><span class="p">,</span>
+            <span class="n">tipo</span><span class="o">=</span><span class="s2">"terceiro"</span><span class="p">,</span>
+            <span class="n">cpf</span><span class="o">=</span><span class="n">_sanitizar_cpf</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">)),</span>
+            <span class="n">nome</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pes_nome"</span><span class="p">),</span>
+            <span class="n">email</span><span class="o">=</span><span class="n">_sanitizar_email</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pes_email"</span><span class="p">)),</span>
+            <span class="n">id_coresso</span><span class="o">=</span><span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"id_coresso"</span><span class="p">])</span>
+                <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id_coresso"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">),</span>
+            <span class="n">situacao</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"ativo"</span>
+                <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"1"</span><span class="p">,</span> <span class="s2">"ativo"</span><span class="p">)</span>
+                <span class="k">else</span> <span class="s2">"inativo"</span>
+            <span class="p">),</span>
+            <span class="n">tipo_acesso</span><span class="o">=</span><span class="s2">"legado-coresso"</span><span class="p">,</span>
+            <span class="n">dados_extras</span><span class="o">=</span><span class="n">item</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">buscar_dados_usuario_coresso</span><span class="p">(</span>
+    <span class="n">identificador</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Busca dados completos de um usuário no CoreSSO.</span>
+
+<span class="sd">    Busca por login (RF), CPF ou email. Retorna dados</span>
+<span class="sd">    pessoais e todos os vínculos sistema↔grupo.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        identificador: RF, CPF ou email do usuário.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict com dados do usuário ou None se não encontrado.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_DB_SERVIDOR</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">ident</span> <span class="o">=</span> <span class="n">identificador</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="s2">"@"</span> <span class="ow">in</span> <span class="n">ident</span><span class="p">:</span>
+        <span class="n">filtro</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_EMAIL_CORESSO</span>
+    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">ident</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">7</span><span class="p">:</span>
+        <span class="n">filtro</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_CPF_CORESSO</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">filtro</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">FILTRO_LOGIN_CORESSO</span>
+
+    <span class="n">consulta</span> <span class="o">=</span> <span class="n">usuarios_queries</span><span class="o">.</span><span class="n">DADOS_USUARIO_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">filtro</span><span class="o">=</span><span class="n">filtro</span><span class="p">)</span>
+    <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_coresso</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+        <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">,</span> <span class="p">(</span><span class="n">ident</span><span class="p">,))</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">resultado</span> <span class="o">=</span> <span class="n">_montar_resultado_usuario</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">resultado</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">resultado</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">):</span>
+        <span class="n">complemento</span> <span class="o">=</span> <span class="n">buscar_complemento_se1426</span><span class="p">(</span><span class="n">resultado</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">complemento</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">resultado</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">):</span>
+                <span class="n">resultado</span><span class="p">[</span><span class="s2">"email"</span><span class="p">]</span> <span class="o">=</span> <span class="n">complemento</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">resultado</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">):</span>
+                <span class="n">resultado</span><span class="p">[</span><span class="s2">"cpf"</span><span class="p">]</span> <span class="o">=</span> <span class="n">complemento</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpf"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">resultado</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_montar_resultado_usuario</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Monta o dict de resultado a partir das linhas SQL."""</span>
+    <span class="n">r0</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">resultado</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"login"</span><span class="p">:</span> <span class="p">(</span><span class="n">r0</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+        <span class="s2">"cpf"</span><span class="p">:</span> <span class="p">(</span><span class="n">r0</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+        <span class="s2">"nome"</span><span class="p">:</span> <span class="p">(</span><span class="n">r0</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+        <span class="s2">"email"</span><span class="p">:</span> <span class="n">_sanitizar_email</span><span class="p">(</span><span class="n">r0</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"situacao"</span><span class="p">:</span> <span class="s2">"ativo"</span> <span class="k">if</span> <span class="n">r0</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"inativo"</span><span class="p">,</span>
+        <span class="s2">"sistemas"</span><span class="p">:</span> <span class="p">{},</span>
+        <span class="s2">"id_coresso"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">r0</span><span class="p">[</span><span class="mi">9</span><span class="p">])</span> <span class="k">if</span> <span class="n">r0</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="n">sis_id</span> <span class="o">=</span> <span class="n">r</span><span class="p">[</span><span class="mi">7</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">sis_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">sis_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">resultado</span><span class="p">[</span><span class="s2">"sistemas"</span><span class="p">]:</span>
+            <span class="n">resultado</span><span class="p">[</span><span class="s2">"sistemas"</span><span class="p">][</span><span class="n">sis_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"sis_id"</span><span class="p">:</span> <span class="n">sis_id</span><span class="p">,</span>
+                <span class="s2">"nome"</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">8</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+                <span class="s2">"grupos"</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="p">}</span>
+        <span class="n">resultado</span><span class="p">[</span><span class="s2">"sistemas"</span><span class="p">][</span><span class="n">sis_id</span><span class="p">][</span><span class="s2">"grupos"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"gru_id"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">5</span><span class="p">]),</span> <span class="s2">"nome"</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">resultado</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais .</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

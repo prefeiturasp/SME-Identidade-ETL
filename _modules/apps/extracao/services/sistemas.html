@@ -1,0 +1,198 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>apps.extracao.services.sistemas &mdash; SME-Identidade ETL</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../../_static/translations.js?v=71a39b36"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../../../../genindex.html" />
+    <link rel="search" title="Buscar" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            SME-Identidade-ETL
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../controle/index.html">Controle e Auditoria de Execução</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../operacao/index.html">Operação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api.html">Referência de código</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">SME-Identidade-ETL</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Código do módulo</a></li>
+      <li class="breadcrumb-item active">apps.extracao.services.sistemas</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Código-fonte para apps.extracao.services.sistemas</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Extração de sistemas e configurações de recuperação de senha."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">django.conf</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">apps.extracao.sql</span><span class="w"> </span><span class="kn">import</span> <span class="n">sistemas_queries</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">config</span><span class="w"> </span><span class="kn">import</span> <span class="n">conexoes_db</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"etl_identidade"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="extrair_sistemas_coresso">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.tasks.extrair_sistemas_coresso">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extrair_sistemas_coresso</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Extrai sistemas (SYS_Sistema) do CoreSSO.</span>
+
+<span class="sd">    Persiste no SYNC_REC_DB apenas os metadados de provisionamento</span>
+<span class="sd">    (client IDs Keycloak), não dados de negócio.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Total de sistemas processados.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_DB_SERVIDOR</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"CoreSSO SQL não configurado — skipping sistemas."</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">0</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.staging.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SistemaStaging</span>
+
+    <span class="n">excluidos</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">CORESSO_EXCLUDE_SISTEMA_IDS</span>
+    <span class="n">filtro_exclusao</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">sistemas_queries</span><span class="o">.</span><span class="n">FILTRO_EXCLUIR_SISTEMAS_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">ids</span><span class="o">=</span><span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">excluidos</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">excluidos</span>
+        <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
+    <span class="n">consulta</span> <span class="o">=</span> <span class="n">sistemas_queries</span><span class="o">.</span><span class="n">SISTEMAS_CORESSO</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+        <span class="n">filtro_exclusao</span><span class="o">=</span><span class="n">filtro_exclusao</span>
+    <span class="p">)</span>
+    <span class="n">conn</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_coresso</span><span class="p">()</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
+        <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">consulta</span><span class="p">)</span>
+        <span class="n">colunas</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">description</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">linha</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchall</span><span class="p">():</span>
+            <span class="n">item</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">colunas</span><span class="p">,</span> <span class="n">linha</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            <span class="n">SistemaStaging</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">update_or_create</span><span class="p">(</span>
+                <span class="n">coresso_sis_id</span><span class="o">=</span><span class="n">item</span><span class="p">[</span><span class="s2">"sis_id"</span><span class="p">],</span>
+                <span class="n">defaults</span><span class="o">=</span><span class="p">{</span>
+                    <span class="s2">"nome"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sis_nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="s2">"url_callback"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sis_urlIntegracao"</span><span class="p">),</span>
+                    <span class="s2">"url_logout"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sis_caminhoLogout"</span><span class="p">),</span>
+                    <span class="s2">"situacao"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sis_situacao"</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                <span class="p">},</span>
+            <span class="p">)</span>
+            <span class="n">total</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"extrair_sistemas_coresso — </span><span class="si">%d</span><span class="s2"> sistemas"</span><span class="p">,</span> <span class="n">total</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">total</span></div>
+
+
+
+<div class="viewcode-block" id="extrair_sistemas_recuperacao">
+<a class="viewcode-back" href="../../../../api.html#apps.extracao.tasks.extrair_sistemas_recuperacao">[documentos]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extrair_sistemas_recuperacao</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Lê apenas os metadados de recuperação, sem copiar solicitações."""</span>
+    <span class="n">conexao</span> <span class="o">=</span> <span class="n">conexoes_db</span><span class="o">.</span><span class="n">conectar_eol_db_apoio</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">conexao</span><span class="o">.</span><span class="n">set_session</span><span class="p">(</span><span class="n">readonly</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">conexao</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span> <span class="k">as</span> <span class="n">cursor</span><span class="p">:</span>
+            <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+                <span class="n">sistemas_queries</span><span class="o">.</span><span class="n">CONFIGURACOES_RECUPERACAO_SENHA_EOL_APOIO</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="p">{</span>
+                    <span class="s2">"codigo_sistema"</span><span class="p">:</span> <span class="n">codigo</span><span class="p">,</span>
+                    <span class="s2">"nome_sistema"</span><span class="p">:</span> <span class="n">nome</span><span class="p">,</span>
+                    <span class="s2">"pagina_recuperacao_senha"</span><span class="p">:</span> <span class="n">pagina</span><span class="p">,</span>
+                <span class="p">}</span>
+                <span class="k">for</span> <span class="n">codigo</span><span class="p">,</span> <span class="n">nome</span><span class="p">,</span> <span class="n">pagina</span> <span class="ow">in</span> <span class="n">cursor</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+            <span class="p">]</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">conexao</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais .</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

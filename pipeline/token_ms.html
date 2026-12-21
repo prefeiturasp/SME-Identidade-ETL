@@ -14,15 +14,15 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=71a39b36"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Índice" href="../genindex.html" />
     <link rel="search" title="Buscar" href="../search.html" />
-    <link rel="next" title="Controle e Auditoria de Execução" href="../controle/index.html" />
-    <link rel="prev" title="Provisionamento Keycloak" href="keycloak.html" /> 
+    <link rel="next" title="Autorização e parâmetros SGP de APOIO" href="autorizacao_sgp.html" />
+    <link rel="prev" title="CoreSSO → Keycloak" href="modelagem_coresso_keycloak.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -46,12 +46,14 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">Pipeline ETL de Identidades</a><ul class="current">
 <li class="toctree-l2 current"><a class="reference internal" href="index.html#etapas">Etapas</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="extracao.html">Extração</a></li>
 <li class="toctree-l3"><a class="reference internal" href="staging.html">Staging</a></li>
 <li class="toctree-l3"><a class="reference internal" href="resolucao.html">Resolução de Identidade</a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycloak.html">Provisionamento Keycloak</a></li>
+<li class="toctree-l3"><a class="reference internal" href="modelagem_coresso_keycloak.html">CoreSSO → Keycloak</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">Carga no token-ms</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#objetivo">Objetivo</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#carga-individual-caminho-principal">Carga individual (caminho principal)</a></li>
@@ -72,6 +74,7 @@
 <li class="toctree-l2"><a class="reference internal" href="index.html#retry-e-tolerancia-a-falha">Retry e tolerância a falha</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">Referência de código</a></li>
@@ -104,6 +107,8 @@
              
   <section id="carga-no-token-ms">
 <h1>Carga no token-ms<a class="headerlink" href="#carga-no-token-ms" title="Link para este cabeçalho"></a></h1>
+<p>Para a carga independente de parâmetros e mapeamentos SGP, consulte
+<a class="reference internal" href="autorizacao_sgp.html"><span class="std std-doc">Autorização e parâmetros SGP de APOIO</span></a>.</p>
 <section id="objetivo">
 <h2>Objetivo<a class="headerlink" href="#objetivo" title="Link para este cabeçalho"></a></h2>
 <p>Enviar atributos complementares de identidade (cargo, lotação, DRE/UE,
@@ -315,7 +320,7 @@ dado <strong>não</strong> é um conjunto de campos escalares no payload — é 
 aninhada:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"rf"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1234567"</span><span class="p">,</span>
-<span class="w">  </span><span class="err">...</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"outras propriedades do servidor"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"vinculos"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"tipo_vinculo"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cargo_base"</span><span class="p">,</span>
@@ -474,8 +479,8 @@ grupos (ex.: perfis administrativos amplos).</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
-        <a href="keycloak.html" class="btn btn-neutral float-left" title="Provisionamento Keycloak" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
-        <a href="../controle/index.html" class="btn btn-neutral float-right" title="Controle e Auditoria de Execução" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="modelagem_coresso_keycloak.html" class="btn btn-neutral float-left" title="CoreSSO → Keycloak" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
+        <a href="autorizacao_sgp.html" class="btn btn-neutral float-right" title="Autorização e parâmetros SGP de APOIO" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

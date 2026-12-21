@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=71a39b36"></script>
@@ -46,6 +46,7 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">Pipeline ETL de Identidades</a><ul class="current">
 <li class="toctree-l2 current"><a class="reference internal" href="index.html#etapas">Etapas</a><ul class="current">
 <li class="toctree-l3 current"><a class="current reference internal" href="#">Extração</a><ul>
@@ -54,11 +55,14 @@
 <li class="toctree-l4"><a class="reference internal" href="#registroidentidade">RegistroIdentidade</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#watermark-incremental">Watermark incremental</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#paginacao">Paginação</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sistemas-para-recuperacao-de-senha">Sistemas para recuperação de senha</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#permissoes-por-perfil-sgp">Permissões por perfil SGP</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="staging.html">Staging</a></li>
 <li class="toctree-l3"><a class="reference internal" href="resolucao.html">Resolução de Identidade</a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycloak.html">Provisionamento Keycloak</a></li>
+<li class="toctree-l3"><a class="reference internal" href="modelagem_coresso_keycloak.html">CoreSSO → Keycloak</a></li>
 <li class="toctree-l3"><a class="reference internal" href="token_ms.html">Carga no token-ms</a></li>
 </ul>
 </li>
@@ -67,6 +71,7 @@
 <li class="toctree-l2"><a class="reference internal" href="index.html#retry-e-tolerancia-a-falha">Retry e tolerância a falha</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">Referência de código</a></li>
@@ -101,8 +106,8 @@
 <h1>Extração<a class="headerlink" href="#extracao" title="Link para este cabeçalho"></a></h1>
 <section id="objetivo">
 <h2>Objetivo<a class="headerlink" href="#objetivo" title="Link para este cabeçalho"></a></h2>
-<p>Ler dados brutos das três fontes SQL Server e persistir como registros
-<code class="docutils literal notranslate"><span class="pre">RegistroIdentidade</span></code> no staging do PostgreSQL.</p>
+<p>Extrair usuários das três fontes SQL Server para o staging PostgreSQL e
+publicar as configurações de recuperação de senha do EOL DB APOIO no MS-Token.</p>
 </section>
 <hr class="docutils" />
 <section id="fontes-e-tasks">
@@ -117,25 +122,34 @@
 <tbody>
 <tr class="row-even"><td><p>SE1426</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">task_identidade_extrair_se1426</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.tasks.extrair_se1426</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.services.usuarios.Se1426Service</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>CoreSSO</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">task_identidade_extrair_coresso</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.tasks.extrair_coresso</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.services.usuarios.CoreSSOService</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>EOL_DB (alunos)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">task_identidade_extrair_eol_alunos</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.tasks.extrair_eol_alunos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">apps.extracao.services.alunos.AlunosService</span></code></p></td>
 </tr>
 </tbody>
 </table>
 <p>As três tasks disparam em paralelo via <code class="docutils literal notranslate"><span class="pre">chord</span></code> do Celery. O callback de
 resolução só executa após todas concluírem.</p>
+<p>Os serviços ficam em <code class="docutils literal notranslate"><span class="pre">services/</span></code>, separados em <code class="docutils literal notranslate"><span class="pre">usuarios</span></code>, <code class="docutils literal notranslate"><span class="pre">alunos</span></code>,
+<code class="docutils literal notranslate"><span class="pre">sistemas</span></code> e <code class="docutils literal notranslate"><span class="pre">grupos_e_permissoes</span></code>. Cada domínio tem um arquivo
+<code class="docutils literal notranslate"><span class="pre">*_queries.py</span></code> correspondente em <code class="docutils literal notranslate"><span class="pre">sql/</span></code>; execução, parâmetros e mapeamento
+permanecem nos serviços. As conexões ficam em <code class="docutils literal notranslate"><span class="pre">config/conexoes_db.py</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">grupos_e_permissoes</span></code> concentra perfis, grupos, associações de usuários a
+grupos e permissões CRUD. Vínculos funcionais permanecem em <code class="docutils literal notranslate"><span class="pre">usuarios</span></code>.
+Usuários e alunos usam <code class="docutils literal notranslate"><span class="pre">BaseETLService</span></code> para leitura, limites e confirmação
+do watermark após a persistência no staging.
+As entradas de <code class="docutils literal notranslate"><span class="pre">apps.extracao.tasks</span></code> continuam disponíveis.</p>
 </section>
 <hr class="docutils" />
 <section id="registroidentidade">
 <h2>RegistroIdentidade<a class="headerlink" href="#registroidentidade" title="Link para este cabeçalho"></a></h2>
-<p>Dataclass intermediária definida em <code class="docutils literal notranslate"><span class="pre">apps/extracao/tasks.py</span></code>:</p>
+<p>Dataclass intermediária definida em <code class="docutils literal notranslate"><span class="pre">apps/extracao/dtos.py</span></code>:</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Campo</p></th>
@@ -179,20 +193,125 @@ resolução só executa após todas concluírem.</p>
 <hr class="docutils" />
 <section id="watermark-incremental">
 <h2>Watermark incremental<a class="headerlink" href="#watermark-incremental" title="Link para este cabeçalho"></a></h2>
-<p>Cada extração consulta <code class="docutils literal notranslate"><span class="pre">_obter_watermark(fonte)</span></code> antes de executar e chama
-<code class="docutils literal notranslate"><span class="pre">_atualizar_watermark(fonte,</span> <span class="pre">ultima_data,</span> <span class="pre">total_processado)</span></code> ao concluir.</p>
-<p>O watermark é persistido em <code class="docutils literal notranslate"><span class="pre">MarcaDaguaExtracao</span></code> (app <code class="docutils literal notranslate"><span class="pre">controle_etl</span></code>) e
-permite que extrações subsequentes busquem apenas registros alterados após a
-última execução bem-sucedida.</p>
-<p>Para forçar extração completa, passe <code class="docutils literal notranslate"><span class="pre">data_referencia=None</span></code> ou resete via
+<p>O <code class="docutils literal notranslate"><span class="pre">BaseETLService</span></code> consulta <code class="docutils literal notranslate"><span class="pre">MarcaDaguaExtracao</span></code> (app <code class="docutils literal notranslate"><span class="pre">controle_etl</span></code>) antes
+da leitura. As fontes com filtro temporal usam essa marca como data inicial;
+<code class="docutils literal notranslate"><span class="pre">data_referencia</span></code> permite substituir a data nessa execução.</p>
+<p>O método <code class="docutils literal notranslate"><span class="pre">executar()</span></code> confirma o watermark após a gravação de todos os lotes
+no staging e o commit. A marca corresponde ao início da leitura. Falhas na
+origem, na persistência ou interrupções por limite mantêm a marca anterior.
+O método <code class="docutils literal notranslate"><span class="pre">extrair()</span></code> apenas fornece registros, sem avançar o watermark.</p>
+<p>Para forçar extração completa, resete a marca via
 <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/v1/etl/watermark/{fonte}/resetar/</span></code>.</p>
 </section>
 <hr class="docutils" />
 <section id="paginacao">
 <h2>Paginação<a class="headerlink" href="#paginacao" title="Link para este cabeçalho"></a></h2>
-<p>As queries SQL Server usam <code class="docutils literal notranslate"><span class="pre">fetchmany(chunk_size)</span></code> em loop, controlado por
-<code class="docutils literal notranslate"><span class="pre">ETL_CHUNK_SIZE</span></code> (padrão 500). O watermark salva <code class="docutils literal notranslate"><span class="pre">ultima_pagina</span></code> para
-retomada em caso de interrupção.</p>
+<p>As consultas SQL Server usam <code class="docutils literal notranslate"><span class="pre">fetchmany(chunk_size)</span></code>, controlado por
+<code class="docutils literal notranslate"><span class="pre">ETL_CHUNK_SIZE</span></code> (padrão 500). A leitura das APIs é paginada; falhas são
+propagadas para as retentativas do Celery. <code class="docutils literal notranslate"><span class="pre">ETL_LOTE_MAXIMO</span></code> limita o total
+de registros entregues, sem avançar o watermark de uma leitura parcial.</p>
+</section>
+<hr class="docutils" />
+<section id="sistemas-para-recuperacao-de-senha">
+<h2>Sistemas para recuperação de senha<a class="headerlink" href="#sistemas-para-recuperacao-de-senha" title="Link para este cabeçalho"></a></h2>
+<p>A função <code class="docutils literal notranslate"><span class="pre">apps.extracao.services.sistemas.extrair_sistemas_recuperacao</span></code> lê a tabela
+<code class="docutils literal notranslate"><span class="pre">public.sistemarecuperacaosenha</span></code> no PostgreSQL do EOL DB APOIO, em modo somente
+leitura. A conexão usa <code class="docutils literal notranslate"><span class="pre">ApiEolConnection</span></code> ou <code class="docutils literal notranslate"><span class="pre">API_EOL_DB_URL</span></code>, nessa ordem
+de prioridade.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Campo</p></th>
+<th class="head"><p>Descrição</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">codigo_sistema</span></code></p></td>
+<td><p>Código do sistema na recuperação de senha</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nome_sistema</span></code></p></td>
+<td><p>Nome do sistema</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pagina_recuperacao_senha</span></code></p></td>
+<td><p>URL à qual o MS-Token acrescenta o token</p></td>
+</tr>
+</tbody>
+</table>
+<p>A função <code class="docutils literal notranslate"><span class="pre">apps.controle_etl.tasks.sincronizar_sistemas_recuperacao</span></code> publica
+os dados na seção <code class="docutils literal notranslate"><span class="pre">sistemas_recuperacao_senha</span></code> do <code class="docutils literal notranslate"><span class="pre">push-batch</span></code>, usando a
+configuração <code class="docutils literal notranslate"><span class="pre">TOKEN_MS_*</span></code>. O MS-Token cria ou atualiza os cadastros pelo código.
+Essa carga é manual, independente do pipeline de usuários, sem staging ou
+watermark.</p>
+<p>Para executar, use o endpoint abaixo, sem corpo e com a API Key do ETL:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>POST /identidade-etl/api/v1/etl/sistemas-recuperacao-senha/sincronizar/
+</pre></div>
+</div>
+<p>Ou o comando Django:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>sincronizar_sistemas_recuperacao
+</pre></div>
+</div>
+<p>O retorno informa os totais <code class="docutils literal notranslate"><span class="pre">processados</span></code>, <code class="docutils literal notranslate"><span class="pre">criados</span></code> e <code class="docutils literal notranslate"><span class="pre">atualizados</span></code>
+confirmados pelo MS-Token.</p>
+<p>A sincronização registra uma <code class="docutils literal notranslate"><span class="pre">ExecucaoETL</span></code> com a fonte <code class="docutils literal notranslate"><span class="pre">eol_db_apoio</span></code>.
+O dashboard soma os registros lidos e os envios confirmados ao MS-Token;
+a contagem de Keycloak permanece zero nessa carga.</p>
+</section>
+<section id="permissoes-por-perfil-sgp">
+<h2>Permissões por perfil SGP<a class="headerlink" href="#permissoes-por-perfil-sgp" title="Link para este cabeçalho"></a></h2>
+<p>Lê os perfis, módulos e concessões do sistema 1000 no <strong>CoreSSO</strong> e provisiona
+a autorização nativa do Keycloak. A visão do grupo delimita os módulos
+elegíveis; somente grupos ativos recebem concessões.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Origem</p></th>
+<th class="head"><p>Keycloak</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Sistema</p></td>
+<td><p>Client</p></td>
+</tr>
+<tr class="row-odd"><td><p>Perfil/grupo</p></td>
+<td><p>Client role e policy baseada nessa role</p></td>
+</tr>
+<tr class="row-even"><td><p>Módulo</p></td>
+<td><p>Resource, com identificação de módulo raiz</p></td>
+</tr>
+<tr class="row-odd"><td><p>Consultar, inserir, excluir e alterar</p></td>
+<td><p>Scopes</p></td>
+</tr>
+<tr class="row-even"><td><p>Ações concedidas por perfil e módulo</p></td>
+<td><p>Scope-based permission</p></td>
+</tr>
+</tbody>
+</table>
+<p>Os identificadores originais são preservados em atributos. Cargas seguintes
+atualizam as concessões e removem objetos obsoletos administrados por essa
+sincronização, preservando objetos externos e os vínculos de usuários às roles.
+A carga existente de sistemas preserva a autorização habilitada no client.</p>
+<p>O provisionamento usa exclusivamente os dados do CoreSSO e o Keycloak.
+Os códigos de <code class="docutils literal notranslate"><span class="pre">public.modulos</span></code> de APOIO são enviados ao MS-Token pela
+<a class="reference internal" href="autorizacao_sgp.html"><span class="std std-doc">carga de autorização SGP</span></a>, em um fluxo independente.
+O MS-Token não consulta o Keycloak.</p>
+<p>O provisionamento é manual, sem limite <code class="docutils literal notranslate"><span class="pre">ETL_LOTE_MAXIMO</span></code> ou watermark.
+Reutiliza o staging de sistemas e perfis para registrar os identificadores
+provisionados. Use a API Key do ETL, sem corpo:</p>
+<div class="highlight-http notranslate"><div class="highlight"><pre><span></span><span class="err">POST /identidade-etl/api/v1/etl/permissoes-perfis-sgp/provisionar/</span>
+</pre></div>
+</div>
+<p>Ou o comando Django:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>provisionar_permissoes_perfis_sgp
+</pre></div>
+</div>
+<p>O retorno informa <code class="docutils literal notranslate"><span class="pre">perfis</span></code>, <code class="docutils literal notranslate"><span class="pre">recursos</span></code> e <code class="docutils literal notranslate"><span class="pre">concessoes</span></code>. A execução é
+auditada na fonte <code class="docutils literal notranslate"><span class="pre">coresso</span></code>, com o identificador
+<code class="docutils literal notranslate"><span class="pre">provisionar_permissoes_perfis_sgp</span></code>.</p>
+<p>O client recebe <code class="docutils literal notranslate"><span class="pre">identidade.authz.status=carregando</span></code> durante a atualização
+e <code class="docutils literal notranslate"><span class="pre">pronto</span></code> após concluir o provisionamento no Keycloak. Uma falha após o
+início mantém a consulta indisponível até uma nova carga concluída.
+Falhas na leitura do CoreSSO interrompem a carga antes do provisionamento.</p>
+<p>A integração reutiliza <code class="docutils literal notranslate"><span class="pre">KEYCLOAK_*</span></code>; o acesso administrativo ao Keycloak
+precisa permitir gerenciar os clients, roles e sua autorização.
+Não é necessária extensão no Keycloak.</p>
 </section>
 </section>
 

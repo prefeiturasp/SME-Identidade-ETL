@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=71a39b36"></script>
@@ -22,7 +22,7 @@
     <link rel="index" title="Índice" href="../genindex.html" />
     <link rel="search" title="Buscar" href="../search.html" />
     <link rel="next" title="Extração" href="extracao.html" />
-    <link rel="prev" title="Visão Geral da Arquitetura" href="../arquitetura/visao_geral.html" /> 
+    <link rel="prev" title="Autenticação administrativa no Keycloak" href="../arquitetura/autenticacao_keycloak.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -46,12 +46,14 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Pipeline ETL de Identidades</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#etapas">Etapas</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="extracao.html">Extração</a></li>
 <li class="toctree-l3"><a class="reference internal" href="staging.html">Staging</a></li>
 <li class="toctree-l3"><a class="reference internal" href="resolucao.html">Resolução de Identidade</a></li>
 <li class="toctree-l3"><a class="reference internal" href="keycloak.html">Provisionamento Keycloak</a></li>
+<li class="toctree-l3"><a class="reference internal" href="modelagem_coresso_keycloak.html">CoreSSO → Keycloak</a></li>
 <li class="toctree-l3"><a class="reference internal" href="token_ms.html">Carga no token-ms</a></li>
 </ul>
 </li>
@@ -60,6 +62,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#retry-e-tolerancia-a-falha">Retry e tolerância a falha</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api.html">Referência de código</a></li>
@@ -105,6 +108,8 @@ comando <code class="docutils literal notranslate"><span class="pre">executar_et
 <li class="toctree-l2"><a class="reference internal" href="extracao.html#registroidentidade">RegistroIdentidade</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extracao.html#watermark-incremental">Watermark incremental</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extracao.html#paginacao">Paginação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extracao.html#sistemas-para-recuperacao-de-senha">Sistemas para recuperação de senha</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extracao.html#permissoes-por-perfil-sgp">Permissões por perfil SGP</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="staging.html">Staging</a><ul>
@@ -135,6 +140,12 @@ comando <code class="docutils literal notranslate"><span class="pre">executar_et
 <li class="toctree-l2"><a class="reference internal" href="keycloak.html#roles-e-grupos-derivados">Roles e grupos derivados</a></li>
 <li class="toctree-l2"><a class="reference internal" href="keycloak.html#reconexao-entre-lotes">Reconexão entre lotes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="keycloak.html#retry-seletivo-por-status-http">Retry seletivo por status HTTP</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="modelagem_coresso_keycloak.html">CoreSSO → Keycloak</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="modelagem_coresso_keycloak.html#equivalencia">Equivalência</a></li>
+<li class="toctree-l2"><a class="reference internal" href="modelagem_coresso_keycloak.html#identificadores-e-regras">Identificadores e regras</a></li>
+<li class="toctree-l2"><a class="reference internal" href="modelagem_coresso_keycloak.html#exemplo">Exemplo</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="token_ms.html">Carga no token-ms</a><ul>
@@ -278,7 +289,7 @@ propagam na 1ª tentativa, sem esperar backoff</p></li>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
-        <a href="../arquitetura/visao_geral.html" class="btn btn-neutral float-left" title="Visão Geral da Arquitetura" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
+        <a href="../arquitetura/autenticacao_keycloak.html" class="btn btn-neutral float-left" title="Autenticação administrativa no Keycloak" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
         <a href="extracao.html" class="btn btn-neutral float-right" title="Extração" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

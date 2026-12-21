@@ -1,0 +1,253 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="pt-BR" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autorização e parâmetros SGP de APOIO &mdash; SME-Identidade ETL</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/translations.js?v=71a39b36"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Índice" href="../genindex.html" />
+    <link rel="search" title="Buscar" href="../search.html" />
+    <link rel="next" title="Controle e Auditoria de Execução" href="../controle/index.html" />
+    <link rel="prev" title="Carga no token-ms" href="token_ms.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SME-Identidade-ETL
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Pesquisar documentos" aria-label="Pesquisar documentos" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Autorização e parâmetros SGP de APOIO</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#objetivo">Objetivo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#executar">Executar</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#origem-transformacao-e-destino">Origem, transformação e destino</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#parametros">Parâmetros</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#publicacao-e-confirmacao">Publicação e confirmação</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#consumo">Consumo</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../controle/index.html">Controle e Auditoria de Execução</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../operacao/index.html">Operação</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">Referência de código</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Menu de navegação móvel" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SME-Identidade-ETL</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Navegação da página">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Autorização e parâmetros SGP de APOIO</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/pipeline/autorizacao_sgp.md.txt" rel="nofollow"> Ver código-fonte da página</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="autorizacao-e-parametros-sgp-de-apoio">
+<h1>Autorização e parâmetros SGP de APOIO<a class="headerlink" href="#autorizacao-e-parametros-sgp-de-apoio" title="Link para este cabeçalho"></a></h1>
+<section id="objetivo">
+<h2>Objetivo<a class="headerlink" href="#objetivo" title="Link para este cabeçalho"></a></h2>
+<p>Disponibilizar no MS-Token os grupos, os mapeamentos de autorização e os
+parâmetros necessários à compatibilidade SGP. Essa carga é independente do
+provisionamento de usuários e não consulta o Keycloak nem a API legada.</p>
+</section>
+<section id="executar">
+<h2>Executar<a class="headerlink" href="#executar" title="Link para este cabeçalho"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>sincronizar_autorizacao_sgp
+</pre></div>
+</div>
+<p>A mesma carga pode ser disparada pela API autenticada do ETL, sem corpo:</p>
+<div class="highlight-http notranslate"><div class="highlight"><pre><span></span><span class="err">POST /identidade-etl/api/v1/etl/autorizacao-sgp/sincronizar/</span>
+<span class="err">X-API-Key: &lt;chave-do-etl&gt;</span>
+</pre></div>
+</div>
+<p>A resposta <code class="docutils literal notranslate"><span class="pre">200</span></code> confirma a conclusão e apresenta os totais por tabela.
+A execução é síncrona. Falhas de leitura, publicação ou confirmação
+retornam <code class="docutils literal notranslate"><span class="pre">502</span></code>, sem expor detalhes das conexões.</p>
+<p>Publicar primeiro a versão do MS-Token com as migrations e as novas seções
+do lote. O comando é manual e não altera o agendamento do pipeline existente.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Configuração</p></th>
+<th class="head"><p>Uso</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ApiEolConnection</span></code> ou <code class="docutils literal notranslate"><span class="pre">API_EOL_DB_URL</span></code></p></td>
+<td><p>PostgreSQL de APOIO, pela conexão existente</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TOKEN_MS_URL</span></code></p></td>
+<td><p>Base do MS-Token usada pelo cliente atual, incluindo o prefixo de publicação quando necessário</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TOKEN_MS_API_KEY</span></code> e <code class="docutils literal notranslate"><span class="pre">TOKEN_MS_API_KEY_HEADER</span></code></p></td>
+<td><p>Autenticação da publicação</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="origem-transformacao-e-destino">
+<h2>Origem, transformação e destino<a class="headerlink" href="#origem-transformacao-e-destino" title="Link para este cabeçalho"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Origem em APOIO</p></th>
+<th class="head"><p>Seção publicada</p></th>
+<th class="head"><p>Destino no MS-Token</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">modulos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">codigos_permissoes_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CodigoPermissaoSGP</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grupos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">grupos_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GrupoSGP</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grupocargos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">grupos_cargos_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GrupoCargoSGP</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grupofuncoesatividades</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">grupos_funcoes_atividade_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GrupoFuncaoAtividadeSGP</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grupofuncaoexterna</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">grupos_funcoes_externas_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GrupoFuncaoExternaSGP</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">permissoes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">grupos_permissoes_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">PermissaoGrupoSGP</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parametros</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">parametros_sgp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ParametroSGP</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>A extração usa uma única conexão e transação somente leitura com isolamento
+REPEATABLE READ. Não usa watermark nem <code class="docutils literal notranslate"><span class="pre">ETL_LOTE_MAXIMO</span></code>, pois publica um
+snapshot completo. Os metadados não são gravados no staging do ETL.</p>
+<p>O GUID dos grupos é normalizado para texto, sem consolidar registros que
+compartilhem o mesmo GUID. Códigos, funções nulas e valores textuais dos
+parâmetros são preservados. Os códigos com ação de 1 a 4 são importados
+inclusive quando <code class="docutils literal notranslate"><span class="pre">idmodcoresso</span></code> é nulo.</p>
+<p>Em <code class="docutils literal notranslate"><span class="pre">permissoes</span></code>, <code class="docutils literal notranslate"><span class="pre">idmodulo</span></code> referencia <code class="docutils literal notranslate"><span class="pre">modulos.id</span></code>. O ETL envia esse valor
+como <code class="docutils literal notranslate"><span class="pre">permissao_codigo</span></code>; o MS-Token resolve o ID interno do catálogo.
+Não envia esse valor como se fosse o identificador do módulo CoreSSO.
+Referências ausentes são rejeitadas pelo MS-Token, sem omitir associações
+silenciosamente.</p>
+<p>A associação de grupo com permissão é preservada para compatibilidade.
+As concessões de acesso continuam no provedor de autorização.</p>
+</section>
+<section id="parametros">
+<h2>Parâmetros<a class="headerlink" href="#parametros" title="Link para este cabeçalho"></a></h2>
+<p>Os registros de <code class="docutils literal notranslate"><span class="pre">public.parametros</span></code> são importados e disponibilizados
+no MS-Token, exceto <code class="docutils literal notranslate"><span class="pre">tokenLimpaCache</span></code>, descartado na consulta de origem.
+Valores vazios, nulos e espaços são preservados, sem interpretação de CSV/JSON. A carga reconcilia o conjunto
+completo; parâmetros ausentes no snapshot são removidos do destino.</p>
+</section>
+<section id="publicacao-e-confirmacao">
+<h2>Publicação e confirmação<a class="headerlink" href="#publicacao-e-confirmacao" title="Link para este cabeçalho"></a></h2>
+<p>Uma chamada ao endpoint <code class="docutils literal notranslate"><span class="pre">autorizacao-sgp/push-batch/</span></code> envia as sete
+listas em campos separados na raiz e o identificador da execução. O cliente mantém o retry existente
+para falhas transitórias e repete o mesmo conteúdo.</p>
+<p>A gravação no destino usa operações em lote de até 500 registros,
+preservando os IDs existentes. As tabelas SGP usam a rota dedicada e não
+compartilham o corpo da requisição com atributos de usuários.</p>
+<p>O MS-Token valida os conjuntos completos e seus relacionamentos antes de
+gravar, aplica o lote em uma transação e reconcilia exclusões. Listas vazias
+representam snapshots vazios; não representam falha de extração.</p>
+<p>O comando exige a confirmação exata de <code class="docutils literal notranslate"><span class="pre">processados</span></code> para códigos,
+parâmetros e cada uma das cinco listas de autorização. Só então marca
+sucesso. O total da execução soma todos os registros desses sete conjuntos.</p>
+<p>A execução é registrada em <code class="docutils literal notranslate"><span class="pre">ExecucaoETL</span></code>, com fonte <code class="docutils literal notranslate"><span class="pre">eol_db_apoio</span></code> e
+disparador <code class="docutils literal notranslate"><span class="pre">sincronizar_autorizacao_sgp</span></code>. Em falha, registra etapa e tipo
+da exceção em <code class="docutils literal notranslate"><span class="pre">RastreioTentativa</span></code>, sem guardar mensagens de drivers
+potencialmente contendo credenciais. Uma falha não é convertida em carga
+vazia.</p>
+</section>
+<section id="consumo">
+<h2>Consumo<a class="headerlink" href="#consumo" title="Link para este cabeçalho"></a></h2>
+<p>O MS-Token expõe as consultas autenticadas documentadas na história:
+grupos, cargos por grupo, funções de atividade, funções externas,
+permissões por grupo, códigos de permissão e parâmetros. As projeções atuais de usuários
+continuam no app <code class="docutils literal notranslate"><span class="pre">perfil</span></code>.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Rodapé">
+        <a href="token_ms.html" class="btn btn-neutral float-left" title="Carga no token-ms" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Anterior</a>
+        <a href="../controle/index.html" class="btn btn-neutral float-right" title="Controle e Auditoria de Execução" accesskey="n" rel="next">Próximo <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Direitos autorais .</p>
+  </div>
+
+  Compilado com <a href="https://www.sphinx-doc.org/">Sphinx</a> usando um
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">tema</a>
+    fornecido por <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

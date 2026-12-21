@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -43,7 +43,9 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
@@ -205,20 +207,21 @@
 <div class="viewcode-block" id="obter_admin_keycloak">
 <a class="viewcode-back" href="../../../api.html#apps.controle_etl.orquestrador_kc.obter_admin_keycloak">[documentos]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">obter_admin_keycloak</span><span class="p">(</span><span class="n">realm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Retorna um cliente Keycloak Admin autenticado.</span>
+<span class="w">    </span><span class="sd">"""Retorna um cliente Keycloak Admin autenticado via M2M.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        realm: Realm de destino (padrão: KEYCLOAK_REALM do settings).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Instância de KeycloakAdmin conectada.</span>
+<span class="sd">        Instância de KeycloakAdmin autenticada via Service Account.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">keycloak</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeycloakAdmin</span>
 
     <span class="k">return</span> <span class="n">KeycloakAdmin</span><span class="p">(</span>
         <span class="n">server_url</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_URL_SERVIDOR</span><span class="p">,</span>
-        <span class="n">username</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_USUARIO_ADMIN</span><span class="p">,</span>
-        <span class="n">password</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_SENHA_ADMIN</span><span class="p">,</span>
+        <span class="n">client_id</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_ETL_CLIENT_ID</span><span class="p">,</span>
+        <span class="n">client_secret_key</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_ETL_CLIENT_SECRET</span><span class="p">,</span>
+        <span class="n">grant_type</span><span class="o">=</span><span class="s2">"client_credentials"</span><span class="p">,</span>
         <span class="n">realm_name</span><span class="o">=</span><span class="n">realm</span> <span class="ow">or</span> <span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_REALM</span><span class="p">,</span>
         <span class="n">user_realm_name</span><span class="o">=</span><span class="s2">"master"</span><span class="p">,</span>
         <span class="n">verify</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_VERIFICAR_SSL</span><span class="p">,</span>
@@ -320,6 +323,19 @@
     <span class="n">primeiro_nome</span> <span class="o">=</span> <span class="n">partes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">partes</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">sobrenome</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">partes</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">partes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
 
+    <span class="n">atributos</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"cpf"</span><span class="p">:</span> <span class="p">[(</span><span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
+        <span class="s2">"rf"</span><span class="p">:</span> <span class="p">[(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">usuario</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
+        <span class="s2">"matricula"</span><span class="p">:</span> <span class="p">[(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">usuario</span><span class="p">,</span> <span class="s2">"matricula"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
+        <span class="s2">"fonte"</span><span class="p">:</span> <span class="p">[</span><span class="n">usuario</span><span class="o">.</span><span class="n">fonte</span><span class="p">],</span>
+        <span class="s2">"tipo_usuario"</span><span class="p">:</span> <span class="p">[</span><span class="n">_inferir_tipo_usuario</span><span class="p">(</span><span class="n">usuario</span><span class="p">)],</span>
+    <span class="p">}</span>
+
+    <span class="n">id_coresso</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">usuario</span><span class="p">,</span> <span class="s2">"id_coresso"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">usuario</span><span class="o">.</span><span class="n">fonte</span> <span class="o">==</span> <span class="s2">"coresso"</span> <span class="ow">and</span> <span class="n">id_coresso</span><span class="p">:</span>
+        <span class="n">atributos</span><span class="p">[</span><span class="s2">"id_coresso"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">id_coresso</span><span class="p">)]</span>
+
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"username"</span><span class="p">:</span> <span class="n">_resolver_username</span><span class="p">(</span><span class="n">usuario</span><span class="p">),</span>
         <span class="s2">"email"</span><span class="p">:</span> <span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">email</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
@@ -327,13 +343,7 @@
         <span class="s2">"lastName"</span><span class="p">:</span> <span class="n">sobrenome</span><span class="p">,</span>
         <span class="s2">"enabled"</span><span class="p">:</span> <span class="p">(</span><span class="n">usuario</span><span class="o">.</span><span class="n">situacao</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"inativo"</span><span class="p">,</span>
         <span class="s2">"emailVerified"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
-            <span class="s2">"cpf"</span><span class="p">:</span> <span class="p">[(</span><span class="n">usuario</span><span class="o">.</span><span class="n">cpf</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
-            <span class="s2">"rf"</span><span class="p">:</span> <span class="p">[(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">usuario</span><span class="p">,</span> <span class="s2">"rf"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
-            <span class="s2">"matricula"</span><span class="p">:</span> <span class="p">[(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">usuario</span><span class="p">,</span> <span class="s2">"matricula"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
-            <span class="s2">"fonte"</span><span class="p">:</span> <span class="p">[</span><span class="n">usuario</span><span class="o">.</span><span class="n">fonte</span><span class="p">],</span>
-            <span class="s2">"tipo_usuario"</span><span class="p">:</span> <span class="p">[</span><span class="n">_inferir_tipo_usuario</span><span class="p">(</span><span class="n">usuario</span><span class="p">)],</span>
-        <span class="p">},</span>
+        <span class="s2">"attributes"</span><span class="p">:</span> <span class="n">atributos</span><span class="p">,</span>
         <span class="s2">"realmRoles"</span><span class="p">:</span> <span class="n">_derivar_roles_realm</span><span class="p">(</span><span class="n">usuario</span><span class="p">),</span>
         <span class="s2">"groups"</span><span class="p">:</span> <span class="n">_derivar_grupos</span><span class="p">(</span><span class="n">usuario</span><span class="p">),</span>
     <span class="p">}</span></div>
@@ -658,6 +668,7 @@
     <span class="s2">"cpf"</span><span class="p">,</span>
     <span class="s2">"rf"</span><span class="p">,</span>
     <span class="s2">"email"</span><span class="p">,</span>
+    <span class="s2">"id_coresso"</span><span class="p">,</span>
     <span class="s2">"situacao"</span><span class="p">,</span>
     <span class="s2">"cargo"</span><span class="p">,</span>
     <span class="s2">"funcao"</span><span class="p">,</span>
@@ -868,7 +879,12 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
     <span class="n">kc_existente</span> <span class="o">=</span> <span class="n">_localizar_usuario_kc</span><span class="p">(</span><span class="n">admin</span><span class="p">,</span> <span class="n">usuario</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">kc_existente</span><span class="p">:</span>
-        <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span> <span class="n">kc_existente</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
+        <span class="n">payload_atualizado</span> <span class="o">=</span> <span class="n">_preservar_id_coresso</span><span class="p">(</span>
+            <span class="n">admin</span><span class="p">,</span>
+            <span class="n">kc_existente</span><span class="p">,</span>
+            <span class="n">payload</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span> <span class="n">kc_existente</span><span class="p">,</span> <span class="n">payload_atualizado</span><span class="p">)</span>
         <span class="n">controle</span><span class="o">.</span><span class="n">id_destino</span> <span class="o">=</span> <span class="n">kc_existente</span>
         <span class="k">return</span> <span class="n">kc_existente</span><span class="p">,</span> <span class="s2">"atualizado"</span>
 
@@ -894,7 +910,12 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_atualizar_usuario_kc</span><span class="p">(</span>
     <span class="n">admin</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">controle</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-    <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span> <span class="n">controle</span><span class="o">.</span><span class="n">id_destino</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
+    <span class="n">payload_atualizado</span> <span class="o">=</span> <span class="n">_preservar_id_coresso</span><span class="p">(</span>
+        <span class="n">admin</span><span class="p">,</span>
+        <span class="n">controle</span><span class="o">.</span><span class="n">id_destino</span><span class="p">,</span>
+        <span class="n">payload</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span> <span class="n">controle</span><span class="o">.</span><span class="n">id_destino</span><span class="p">,</span> <span class="n">payload_atualizado</span><span class="p">)</span>
     <span class="n">controle</span><span class="o">.</span><span class="n">versao</span> <span class="o">=</span> <span class="p">(</span><span class="n">controle</span><span class="o">.</span><span class="n">versao</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
     <span class="k">return</span> <span class="n">controle</span><span class="o">.</span><span class="n">id_destino</span><span class="p">,</span> <span class="s2">"atualizado"</span>
 
@@ -1123,6 +1144,14 @@
     <span class="n">uuid_existente</span> <span class="o">=</span> <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">get_client_id</span><span class="p">,</span> <span class="n">client_id</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">uuid_existente</span><span class="p">:</span>
+        <span class="n">atual</span> <span class="o">=</span> <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">get_client</span><span class="p">,</span> <span class="n">uuid_existente</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">atual</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authorizationServicesEnabled"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"authorizationServicesEnabled"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"serviceAccountsEnabled"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">"attributes"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="o">**</span><span class="p">(</span><span class="n">atual</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attributes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
+                <span class="o">**</span><span class="n">payload</span><span class="p">[</span><span class="s2">"attributes"</span><span class="p">],</span>
+            <span class="p">}</span>
         <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_client</span><span class="p">,</span> <span class="n">uuid_existente</span><span class="p">,</span> <span class="n">payload</span><span class="p">)</span>
         <span class="n">acao</span> <span class="o">=</span> <span class="s2">"atualizado"</span>
         <span class="n">kc_uuid</span> <span class="o">=</span> <span class="n">uuid_existente</span>
@@ -1407,10 +1436,18 @@
             <span class="n">email</span><span class="p">,</span>
             <span class="n">dono</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"username"</span><span class="p">),</span>
         <span class="p">)</span>
+        <span class="n">kc_user_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">dono</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+
+        <span class="n">payload_email</span> <span class="o">=</span> <span class="n">_preservar_id_coresso</span><span class="p">(</span>
+            <span class="n">admin</span><span class="p">,</span>
+            <span class="n">kc_user_id</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"email"</span><span class="p">:</span> <span class="s2">""</span><span class="p">},</span>
+        <span class="p">)</span>
+
         <span class="n">_com_reintento</span><span class="p">(</span>
             <span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">dono</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span>
-            <span class="p">{</span><span class="s2">"email"</span><span class="p">:</span> <span class="s2">""</span><span class="p">},</span>
+            <span class="n">kc_user_id</span><span class="p">,</span>
+            <span class="n">payload_email</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">payload</span>
 
@@ -1596,7 +1633,11 @@
                     <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">removidos</span><span class="p">),</span>
                 <span class="p">)</span>
 
-        <span class="n">payload_atualizado</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">payload</span><span class="p">,</span> <span class="s2">"username"</span><span class="p">:</span> <span class="n">username</span><span class="p">}</span>
+        <span class="n">payload_atualizado</span> <span class="o">=</span> <span class="n">_preservar_id_coresso</span><span class="p">(</span>
+            <span class="n">admin</span><span class="p">,</span>
+            <span class="n">kc_id</span><span class="p">,</span>
+            <span class="p">{</span><span class="o">**</span><span class="n">payload</span><span class="p">,</span> <span class="s2">"username"</span><span class="p">:</span> <span class="n">username</span><span class="p">},</span>
+        <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">update_user</span><span class="p">,</span> <span class="n">kc_id</span><span class="p">,</span> <span class="n">payload_atualizado</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
@@ -1753,6 +1794,16 @@
     <span class="n">nome</span> <span class="o">=</span> <span class="n">dados_coresso</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nome"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="n">email</span> <span class="o">=</span> <span class="n">dados_coresso</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="n">partes</span> <span class="o">=</span> <span class="n">nome</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="n">id_coresso</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">dados_coresso</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id_coresso"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+    <span class="n">atributos</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"cpf"</span><span class="p">:</span> <span class="p">[</span><span class="n">cpf</span><span class="p">],</span>
+        <span class="s2">"rf"</span><span class="p">:</span> <span class="p">[</span><span class="n">login</span><span class="p">],</span>
+        <span class="s2">"fonte"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"coresso"</span><span class="p">],</span>
+    <span class="p">}</span>
+
+    <span class="k">if</span> <span class="n">id_coresso</span><span class="p">:</span>
+        <span class="n">atributos</span><span class="p">[</span><span class="s2">"id_coresso"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">id_coresso</span><span class="p">]</span>
 
     <span class="n">username</span> <span class="o">=</span> <span class="n">login</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="n">cpf</span>
     <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
@@ -1762,11 +1813,7 @@
         <span class="s2">"lastName"</span><span class="p">:</span> <span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">partes</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">partes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
         <span class="s2">"enabled"</span><span class="p">:</span> <span class="n">dados_coresso</span><span class="p">[</span><span class="s2">"situacao"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ativo"</span><span class="p">,</span>
         <span class="s2">"emailVerified"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
-            <span class="s2">"cpf"</span><span class="p">:</span> <span class="p">[</span><span class="n">cpf</span><span class="p">],</span>
-            <span class="s2">"rf"</span><span class="p">:</span> <span class="p">[</span><span class="n">login</span><span class="p">],</span>
-            <span class="s2">"fonte"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"coresso"</span><span class="p">],</span>
-        <span class="p">},</span>
+        <span class="s2">"attributes"</span><span class="p">:</span> <span class="n">atributos</span><span class="p">,</span>
     <span class="p">}</span>
 
     <span class="n">kc_user_id</span><span class="p">,</span> <span class="n">acao</span> <span class="o">=</span> <span class="n">_upsert_usuario_kc</span><span class="p">(</span><span class="n">admin</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">login</span><span class="p">,</span> <span class="n">username</span><span class="p">)</span>
@@ -2068,6 +2115,46 @@
         <span class="s2">"username"</span><span class="p">:</span> <span class="n">username</span><span class="p">,</span>
         <span class="s2">"nome"</span><span class="p">:</span> <span class="n">nome</span><span class="p">,</span>
         <span class="o">**</span><span class="n">resultado_roles</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_preservar_id_coresso</span><span class="p">(</span>
+    <span class="n">admin</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">kc_user_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Preserva o identificador CoreSSO existente em uma atualização.</span>
+
+<span class="sd">    Mantém o valor recebido no payload quando ele estiver presente.</span>
+<span class="sd">    Caso contrário, recupera o identificador já armazenado no</span>
+<span class="sd">    Keycloak, sem modificar os demais dados enviados.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        admin: Cliente administrativo do Keycloak.</span>
+<span class="sd">        kc_user_id: Identificador interno do usuário no Keycloak.</span>
+<span class="sd">        payload: Dados preparados para atualização.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Payload contendo o identificador original, quando disponível.</span>
+<span class="sd">    """</span>
+    <span class="n">atributos</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attributes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+
+    <span class="k">if</span> <span class="n">atributos</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id_coresso"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">payload</span>
+
+    <span class="n">conta</span> <span class="o">=</span> <span class="n">_com_reintento</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">get_user</span><span class="p">,</span> <span class="n">kc_user_id</span><span class="p">)</span>
+    <span class="n">atributos_atuais</span> <span class="o">=</span> <span class="n">conta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attributes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">id_coresso</span> <span class="o">=</span> <span class="n">atributos_atuais</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id_coresso"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">id_coresso</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">payload</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">payload</span><span class="p">,</span>
+        <span class="s2">"attributes"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">atributos</span><span class="p">,</span>
+            <span class="s2">"id_coresso"</span><span class="p">:</span> <span class="n">id_coresso</span><span class="p">,</span>
+        <span class="p">},</span>
     <span class="p">}</span>
 </pre></div>
 

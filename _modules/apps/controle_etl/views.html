@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -43,7 +43,9 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
@@ -87,7 +89,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.shortcuts</span><span class="w"> </span><span class="kn">import</span> <span class="n">render</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.views</span><span class="w"> </span><span class="kn">import</span> <span class="n">View</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenApiParameter</span><span class="p">,</span> <span class="n">extend_schema</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">drf_spectacular.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenApiParameter</span><span class="p">,</span> <span class="n">OpenApiTypes</span><span class="p">,</span> <span class="n">extend_schema</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework</span><span class="w"> </span><span class="kn">import</span> <span class="n">status</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.decorators</span><span class="w"> </span><span class="kn">import</span> <span class="n">api_view</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rest_framework.permissions</span><span class="w"> </span><span class="kn">import</span> <span class="n">AllowAny</span>
@@ -206,9 +208,7 @@
         <span class="s2">"kc_carregado"</span><span class="p">:</span> <span class="n">total_carregado</span><span class="p">,</span>
         <span class="s2">"kc_erro"</span><span class="p">:</span> <span class="n">total_erro_kc</span><span class="p">,</span>
         <span class="s2">"kc_percentual"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">round</span><span class="p">(</span><span class="n">total_carregado</span> <span class="o">*</span> <span class="mi">100</span> <span class="o">/</span> <span class="n">total_pronto</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">total_pronto</span>
-            <span class="k">else</span> <span class="mi">0</span>
+            <span class="nb">round</span><span class="p">(</span><span class="n">total_carregado</span> <span class="o">*</span> <span class="mi">100</span> <span class="o">/</span> <span class="n">total_pronto</span><span class="p">)</span> <span class="k">if</span> <span class="n">total_pronto</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="p">),</span>
         <span class="s2">"token_lotes_enviados"</span><span class="p">:</span> <span class="n">token_lotes_sucesso</span><span class="p">,</span>
         <span class="s2">"token_lotes_erro"</span><span class="p">:</span> <span class="n">token_lotes_erro</span><span class="p">,</span>
@@ -250,9 +250,16 @@
         <span class="p">)</span>
     <span class="p">)</span>
     <span class="n">por_sistema</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"sistema_origem"</span><span class="p">]:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">contagem_hash</span><span class="p">}</span>
+    <span class="n">por_sistema</span><span class="p">[</span><span class="s2">"eol_db_apoio"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"keycloak"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"token_ms"</span><span class="p">:</span> <span class="n">ExecucaoETL</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">fonte</span><span class="o">=</span><span class="s2">"eol_db_apoio"</span><span class="p">)</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span>
+            <span class="n">total</span><span class="o">=</span><span class="n">Sum</span><span class="p">(</span><span class="s2">"total_carregado"</span><span class="p">)</span>
+        <span class="p">)[</span><span class="s2">"total"</span><span class="p">]</span>
+        <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="p">}</span>
 
     <span class="n">resumo</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">fonte</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"se1426"</span><span class="p">,</span> <span class="s2">"coresso"</span><span class="p">,</span> <span class="s2">"eol_alunos"</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">fonte</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"se1426"</span><span class="p">,</span> <span class="s2">"coresso"</span><span class="p">,</span> <span class="s2">"eol_alunos"</span><span class="p">,</span> <span class="s2">"eol_db_apoio"</span><span class="p">):</span>
         <span class="n">dados_hash</span> <span class="o">=</span> <span class="n">por_sistema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fonte</span><span class="p">,</span> <span class="p">{</span><span class="s2">"keycloak"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"token_ms"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
         <span class="n">resumo</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">{</span>
@@ -350,6 +357,7 @@
     <span class="n">realm_destino</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">settings</span><span class="o">.</span><span class="n">KEYCLOAK_REALM</span><span class="p">,</span>
     <span class="n">observacao</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
     <span class="n">disparado_por</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"api"</span><span class="p">,</span>
+    <span class="n">apenas_ativos</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExecucaoETL</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Cria a ExecucaoETL e dispara o pipeline completo via Celery.</span>
 
@@ -377,6 +385,7 @@
         <span class="n">tipo_disparo</span><span class="o">=</span><span class="n">ExecucaoETL</span><span class="o">.</span><span class="n">TipoDisparo</span><span class="o">.</span><span class="n">MANUAL</span><span class="p">,</span>
         <span class="n">observacao</span><span class="o">=</span><span class="n">observacao</span><span class="p">,</span>
         <span class="n">disparado_por</span><span class="o">=</span><span class="n">disparado_por</span><span class="p">,</span>
+        <span class="n">apenas_ativos</span><span class="o">=</span><span class="n">apenas_ativos</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="n">tarefa</span> <span class="o">=</span> <span class="n">task_identidade_executar_pipeline</span><span class="o">.</span><span class="n">apply_async</span><span class="p">(</span>
@@ -423,6 +432,11 @@
                     <span class="s2">"Filtra pela fonte: todos | se1426 | coresso | eol_alunos"</span>
                 <span class="p">),</span>
             <span class="p">),</span>
+            <span class="n">OpenApiParameter</span><span class="p">(</span>
+                <span class="s2">"apenas_ativos"</span><span class="p">,</span>
+                <span class="nb">bool</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="p">(</span><span class="s2">"Filtra por apenas ativos: True | False"</span><span class="p">),</span>
+            <span class="p">),</span>
         <span class="p">],</span>
         <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">200</span><span class="p">:</span> <span class="n">ListarExecucaoETLSerializer</span><span class="p">(</span><span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)},</span>
     <span class="p">)</span>
@@ -431,10 +445,14 @@
         <span class="n">qs</span> <span class="o">=</span> <span class="n">ExecucaoETL</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
         <span class="n">situacao</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"situacao"</span><span class="p">)</span>
         <span class="n">fonte</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fonte"</span><span class="p">)</span>
+        <span class="n">apenas_ativos</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apenas_ativos"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">situacao</span><span class="p">:</span>
             <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">situacao</span><span class="o">=</span><span class="n">situacao</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">fonte</span><span class="p">:</span>
             <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">fonte</span><span class="o">=</span><span class="n">fonte</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">apenas_ativos</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">apenas_ativos_bool</span> <span class="o">=</span> <span class="n">apenas_ativos</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"true"</span>
+            <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">apenas_ativos</span><span class="o">=</span><span class="n">apenas_ativos_bool</span><span class="p">)</span>
         <span class="n">dados</span> <span class="o">=</span> <span class="n">ListarExecucaoETLSerializer</span><span class="p">(</span><span class="n">qs</span><span class="p">[:</span><span class="mi">100</span><span class="p">],</span> <span class="n">many</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">data</span>
         <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">dados</span><span class="p">)</span>
 
@@ -447,7 +465,9 @@
             <span class="s2">"provisionamento no Keycloak, carga de atributos no token-ms "</span>
             <span class="s2">"e registro operacional. Use `fonte=todos` (padrão) para "</span>
             <span class="s2">"executar todas as fontes ou uma fonte específica "</span>
-            <span class="s2">"(`se1426`, `coresso`, `eol_alunos`) para execução parcial."</span>
+            <span class="s2">"(`se1426`, `coresso`, `eol_alunos`) para execução parcial. Use "</span>
+            <span class="s2">"`apenas_ativos=True` (padrão apenas_ativos=False) para ignorar "</span>
+            <span class="s2">"registros inativos na extração."</span>
         <span class="p">),</span>
         <span class="n">request</span><span class="o">=</span><span class="n">CriarExecucaoETLSerializer</span><span class="p">,</span>
         <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">201</span><span class="p">:</span> <span class="n">ExecucaoETLSerializer</span><span class="p">},</span>
@@ -464,6 +484,9 @@
             <span class="p">),</span>
             <span class="n">observacao</span><span class="o">=</span><span class="n">serializador</span><span class="o">.</span><span class="n">validated_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"observacao"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
             <span class="n">disparado_por</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">META</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HTTP_X_FORWARDED_USER"</span><span class="p">,</span> <span class="s2">"api"</span><span class="p">),</span>
+            <span class="n">apenas_ativos</span><span class="o">=</span><span class="n">serializador</span><span class="o">.</span><span class="n">validated_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="s2">"apenas_ativos"</span><span class="p">,</span> <span class="kc">False</span>
+            <span class="p">),</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
             <span class="n">ExecucaoETLSerializer</span><span class="p">(</span><span class="n">execucao</span><span class="p">)</span><span class="o">.</span><span class="n">data</span><span class="p">,</span>
@@ -514,12 +537,20 @@
 <span class="sd">    Mantém só o código HTTP + ``field``/``errorMessage``, descartando</span>
 <span class="sd">    ``params``.</span>
 <span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
     <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(\d+):\s*(.*)$"</span><span class="p">,</span> <span class="n">detalhe_erro</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
-    <span class="n">codigo</span><span class="p">,</span> <span class="n">corpo</span> <span class="o">=</span> <span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">detalhe_erro</span><span class="p">)</span>
+    <span class="n">codigo</span><span class="p">,</span> <span class="n">corpo</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">detalhe_erro</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="n">campo</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s1">'"field"\s*:\s*"([^"]*)"'</span><span class="p">,</span> <span class="n">corpo</span><span class="p">)</span>
     <span class="n">mensagem</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s1">'"errorMessage"\s*:\s*"([^"]*)"'</span><span class="p">,</span> <span class="n">corpo</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">campo</span> <span class="ow">or</span> <span class="n">mensagem</span><span class="p">:</span>
-        <span class="n">partes</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">campo</span> <span class="ow">and</span> <span class="n">campo</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">mensagem</span> <span class="ow">and</span> <span class="n">mensagem</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">if</span> <span class="n">p</span><span class="p">]</span>
+        <span class="n">partes</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">p</span>
+            <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">campo</span> <span class="ow">and</span> <span class="n">campo</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">mensagem</span> <span class="ow">and</span> <span class="n">mensagem</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">p</span>
+        <span class="p">]</span>
         <span class="n">resumo</span> <span class="o">=</span> <span class="s2">" / "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">partes</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">resumo</span> <span class="o">=</span> <span class="n">corpo</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">120</span><span class="p">]</span>
@@ -585,10 +616,7 @@
                 <span class="n">grupo</span><span class="p">[</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
 
         <span class="n">resumo</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-            <span class="p">(</span>
-                <span class="p">{</span><span class="s2">"padrao"</span><span class="p">:</span> <span class="n">padrao</span><span class="p">,</span> <span class="o">**</span><span class="n">dados</span><span class="p">}</span>
-                <span class="k">for</span> <span class="n">padrao</span><span class="p">,</span> <span class="n">dados</span> <span class="ow">in</span> <span class="n">grupos</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="p">),</span>
+            <span class="p">({</span><span class="s2">"padrao"</span><span class="p">:</span> <span class="n">padrao</span><span class="p">,</span> <span class="o">**</span><span class="n">dados</span><span class="p">}</span> <span class="k">for</span> <span class="n">padrao</span><span class="p">,</span> <span class="n">dados</span> <span class="ow">in</span> <span class="n">grupos</span><span class="o">.</span><span class="n">items</span><span class="p">()),</span>
             <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"total"</span><span class="p">],</span>
             <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1108,9 +1136,120 @@
 
 
 
+<div class="viewcode-block" id="sincronizar_sistemas_recuperacao">
+<a class="viewcode-back" href="../../../api.html#apps.controle_etl.views.sincronizar_sistemas_recuperacao">[documentos]</a>
+<span class="nd">@extend_schema</span><span class="p">(</span>
+    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Configurações de recuperação de senha"</span><span class="p">],</span>
+    <span class="n">summary</span><span class="o">=</span><span class="s2">"Sincronizar configurações de recuperação de senha"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+        <span class="s2">"Atualiza no MS-Token os códigos, nomes e URLs de recuperação "</span>
+        <span class="s2">"de senha cadastrados no EOL DB APOIO."</span>
+    <span class="p">),</span>
+    <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">200</span><span class="p">:</span> <span class="n">OpenApiTypes</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">},</span>
+<span class="p">)</span>
+<span class="nd">@api_view</span><span class="p">([</span><span class="s2">"POST"</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sincronizar_sistemas_recuperacao</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Sincroniza as configurações de recuperação de senha por sistema."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">psycopg2</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.controle_etl.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">sincronizar_sistemas_recuperacao</span> <span class="k">as</span> <span class="n">sincronizar</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">sincronizar</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">HTTPError</span><span class="p">,</span> <span class="n">psycopg2</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"detalhe"</span><span class="p">:</span> <span class="s2">"Falha ao sincronizar sistemas de recuperação."</span><span class="p">},</span>
+            <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_502_BAD_GATEWAY</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+
+<span class="nd">@extend_schema</span><span class="p">(</span>
+    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Autorização SGP"</span><span class="p">],</span>
+    <span class="n">summary</span><span class="o">=</span><span class="s2">"Sincronizar autorização e parâmetros SGP"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+        <span class="s2">"Lê os grupos, cargos, funções, permissões e parâmetros de APOIO "</span>
+        <span class="s2">"e publica todos os conjuntos no MS-Token em uma única requisição, "</span>
+        <span class="s2">"com um campo por tabela. A execução é síncrona e auditada."</span>
+    <span class="p">),</span>
+    <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">200</span><span class="p">:</span> <span class="n">OpenApiTypes</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">,</span> <span class="mi">502</span><span class="p">:</span> <span class="n">OpenApiTypes</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">},</span>
+<span class="p">)</span>
+<span class="nd">@api_view</span><span class="p">([</span><span class="s2">"POST"</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sincronizar_autorizacao_sgp</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Sincroniza todos os dados de autorização SGP de APOIO.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        request: Requisição autenticada por API Key, sem corpo obrigatório.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Totais por tabela ou erro genérico de sincronização com status 502.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">psycopg2</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.controle_etl.services.autorizacao_sgp</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">sincronizar_autorizacao_sgp</span> <span class="k">as</span> <span class="n">sincronizar</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">sincronizar</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">HTTPError</span><span class="p">,</span> <span class="n">psycopg2</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"detalhe"</span><span class="p">:</span> <span class="s2">"Falha ao sincronizar autorização SGP."</span><span class="p">},</span>
+            <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_502_BAD_GATEWAY</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
+<span class="nd">@extend_schema</span><span class="p">(</span>
+    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Permissões por perfil SGP"</span><span class="p">],</span>
+    <span class="n">summary</span><span class="o">=</span><span class="s2">"Provisionar permissões por perfil SGP"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+        <span class="s2">"Provisiona no Keycloak os perfis, módulos e concessões "</span>
+        <span class="s2">"de autorização do SGP extraídos do CoreSSO."</span>
+    <span class="p">),</span>
+    <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="mi">200</span><span class="p">:</span> <span class="n">OpenApiTypes</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">},</span>
+<span class="p">)</span>
+<span class="nd">@api_view</span><span class="p">([</span><span class="s2">"POST"</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">provisionar_permissoes_perfis_sgp</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Provisiona as concessões SGP no Keycloak.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        request: Requisição autenticada por API Key, sem corpo obrigatório.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Totais provisionados ou erro genérico com status 502.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyodbc</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">keycloak.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeycloakError</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">apps.controle_etl.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">provisionar_permissoes_perfis_sgp</span> <span class="k">as</span> <span class="n">provisionar</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">provisionar</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="n">httpx</span><span class="o">.</span><span class="n">HTTPError</span><span class="p">,</span>
+        <span class="n">pyodbc</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span>
+        <span class="ne">ValueError</span><span class="p">,</span>
+        <span class="n">KeycloakError</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"detalhe"</span><span class="p">:</span> <span class="s2">"Falha ao provisionar permissões dos perfis SGP."</span><span class="p">},</span>
+            <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="o">.</span><span class="n">HTTP_502_BAD_GATEWAY</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
 <div class="viewcode-block" id="extrair_sistemas">
 <a class="viewcode-back" href="../../../api.html#apps.controle_etl.views.extrair_sistemas">[documentos]</a>
-<span class="nd">@extend_schema</span><span class="p">(</span><span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas"</span><span class="p">])</span>
+<span class="nd">@extend_schema</span><span class="p">(</span><span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas CoreSSO"</span><span class="p">])</span>
 <span class="nd">@api_view</span><span class="p">([</span><span class="s2">"POST"</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">extrair_sistemas</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Dispara extração síncrona de sistemas do CoreSSO."""</span>
@@ -1131,7 +1270,7 @@
 <div class="viewcode-block" id="provisionar_sistemas">
 <a class="viewcode-back" href="../../../api.html#apps.controle_etl.views.provisionar_sistemas">[documentos]</a>
 <span class="nd">@extend_schema</span><span class="p">(</span>
-    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas"</span><span class="p">],</span>
+    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas CoreSSO"</span><span class="p">],</span>
     <span class="n">request</span><span class="o">=</span><span class="n">ProvisionarSistemasSerializer</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="nd">@api_view</span><span class="p">([</span><span class="s2">"POST"</span><span class="p">])</span>
@@ -1193,7 +1332,7 @@
 
 <div class="viewcode-block" id="listar_sistemas">
 <a class="viewcode-back" href="../../../api.html#apps.controle_etl.views.listar_sistemas">[documentos]</a>
-<span class="nd">@extend_schema</span><span class="p">(</span><span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas"</span><span class="p">])</span>
+<span class="nd">@extend_schema</span><span class="p">(</span><span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"Sistemas CoreSSO"</span><span class="p">])</span>
 <span class="nd">@api_view</span><span class="p">([</span><span class="s2">"GET"</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">listar_sistemas</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Lista sistemas CoreSSO sincronizados."""</span>

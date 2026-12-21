@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=71a39b36"></script>
@@ -46,11 +46,14 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">Controle e Auditoria de Execução</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="modelos.html">Modelos de Controle</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api.html">API REST de Controle</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Comandos de Gestão</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#sincronizar-autorizacao-sgp">sincronizar_autorizacao_sgp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#executar-etl">executar_etl</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#carregar-perfis">carregar_perfis</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#validar-e2e">validar_e2e</a></li>
@@ -92,6 +95,16 @@
   <section id="comandos-de-gestao">
 <h1>Comandos de Gestão<a class="headerlink" href="#comandos-de-gestao" title="Link para este cabeçalho"></a></h1>
 <p>Comandos Django definidos em <code class="docutils literal notranslate"><span class="pre">apps/controle_etl/management/commands/</span></code>.</p>
+<section id="sincronizar-autorizacao-sgp">
+<h2>sincronizar_autorizacao_sgp<a class="headerlink" href="#sincronizar-autorizacao-sgp" title="Link para este cabeçalho"></a></h2>
+<p>Extrai os grupos, relações, códigos e parâmetros de APOIO e publica um
+snapshot transacional no MS-Token, sem provisionar usuários no Keycloak.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>sincronizar_autorizacao_sgp
+</pre></div>
+</div>
+<p>Consulte <a class="reference internal" href="../pipeline/autorizacao_sgp.html"><span class="std std-doc">Autorização e parâmetros SGP de APOIO</span></a>
+para configuração, regras de reconciliação e confirmação da carga.</p>
+</section>
 <hr class="docutils" />
 <section id="executar-etl">
 <h2>executar_etl<a class="headerlink" href="#executar-etl" title="Link para este cabeçalho"></a></h2>

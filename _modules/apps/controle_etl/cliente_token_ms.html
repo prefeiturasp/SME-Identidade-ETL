@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=2346ddef"></script>
+      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -43,7 +43,9 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Menu de navegação">
               <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/visao_geral.html">Visão Geral da Arquitetura</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../arquitetura/autenticacao_keycloak.html">Autenticação administrativa no Keycloak</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../pipeline/index.html">Pipeline ETL de Identidades</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../pipeline/autorizacao_sgp.html">Autorização e parâmetros SGP de APOIO</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../controle/index.html">Controle e Auditoria de Execução</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../operacao/index.html">Operação</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../api.html">Referência de código</a></li>
@@ -81,6 +83,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">django.conf</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span>
@@ -132,7 +135,7 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">HTTPStatusError</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">exc</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="ow">in</span> <span class="n">_STATUS_RETRIAVEIS</span>
-    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">TimeoutException</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span> <span class="o">|</span> <span class="n">httpx</span><span class="o">.</span><span class="n">TimeoutException</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_aguardar_nova_tentativa</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">,</span> <span class="n">tentativa</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -159,34 +162,79 @@
     <span class="n">usuarios</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">id_execucao</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">sistemas_recuperacao_senha</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">codigos_permissoes_sgp</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Envia um lote de usuários para o token-ms com reintento exponencial.</span>
+<span class="w">    </span><span class="sd">"""Publica atributos de usuários e as seções do contrato existente.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        usuarios: Lista de payloads de atributos de usuário.</span>
-<span class="sd">        id_execucao: ID da execução ETL associada.</span>
+<span class="sd">        usuarios: Atributos complementares dos usuários.</span>
+<span class="sd">        id_execucao: Identificador da execução do ETL.</span>
+<span class="sd">        sistemas_recuperacao_senha: Sistemas de recuperação de senha.</span>
+<span class="sd">        codigos_permissoes_sgp: Códigos aceitos pelo contrato anterior.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Resposta JSON do token-ms ou ``{"situacao": "ok"}`` se sem corpo.</span>
+<span class="sd">        Confirmação retornada pelo MS-Token.</span>
 
 <span class="sd">    Raises:</span>
-<span class="sd">        httpx.HTTPStatusError: Erro do token-ms — imediatamente se não</span>
-<span class="sd">            for retentável (ex.: 400/404), ou após esgotar as</span>
-<span class="sd">            tentativas em caso de falha transitória (ex.: 503).</span>
-<span class="sd">        httpx.TransportError: Após esgotar as tentativas por falha de</span>
-<span class="sd">            conexão.</span>
-<span class="sd">        httpx.TimeoutException: Após esgotar as tentativas por timeout.</span>
+<span class="sd">        httpx.HTTPError: Se a publicação falhar após os reintentos.</span>
+<span class="sd">        ValueError: Se a resposta não for um objeto JSON.</span>
 <span class="sd">    """</span>
-    <span class="n">url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">TOKEN_MS_URL</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/api/v1/etl/push-batch"</span>
-    <span class="n">corpo</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"id_execucao"</span><span class="p">:</span> <span class="n">id_execucao</span><span class="p">,</span> <span class="s2">"usuarios"</span><span class="p">:</span> <span class="n">usuarios</span><span class="p">}</span>
+    <span class="n">corpo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"id_execucao"</span><span class="p">:</span> <span class="n">id_execucao</span><span class="p">,</span> <span class="s2">"usuarios"</span><span class="p">:</span> <span class="n">usuarios</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">sistemas_recuperacao_senha</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">corpo</span><span class="p">[</span><span class="s2">"sistemas_recuperacao_senha"</span><span class="p">]</span> <span class="o">=</span> <span class="n">sistemas_recuperacao_senha</span>
+    <span class="k">if</span> <span class="n">codigos_permissoes_sgp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">corpo</span><span class="p">[</span><span class="s2">"codigos_permissoes_sgp"</span><span class="p">]</span> <span class="o">=</span> <span class="n">codigos_permissoes_sgp</span>
+    <span class="k">return</span> <span class="n">_publicar_lote</span><span class="p">(</span><span class="s2">"etl/push-batch"</span><span class="p">,</span> <span class="n">corpo</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">enviar_autorizacao_sgp</span><span class="p">(</span><span class="n">carga</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">id_execucao</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Publica as tabelas SGP no endpoint dedicado do MS-Token.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        carga: Tabelas de APOIO em campos separados, sem usuários.</span>
+<span class="sd">        id_execucao: Identificador da execução do ETL.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Totais confirmados por tabela.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        httpx.HTTPError: Se a publicação falhar após os reintentos.</span>
+<span class="sd">        ValueError: Se a resposta não for um objeto JSON.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_publicar_lote</span><span class="p">(</span>
+        <span class="s2">"autorizacao-sgp/push-batch/"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"id_execucao"</span><span class="p">:</span> <span class="n">id_execucao</span><span class="p">,</span> <span class="o">**</span><span class="n">carga</span><span class="p">}</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_publicar_lote</span><span class="p">(</span><span class="n">caminho</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">corpo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Envia um lote com autenticação e reintento exponencial.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        caminho: Rota do MS-Token relativa à API v1.</span>
+<span class="sd">        corpo: Dados serializáveis enviados na requisição.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Objeto JSON confirmado pelo destino.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        httpx.HTTPError: Se a publicação falhar após os reintentos.</span>
+<span class="sd">        ValueError: Se o corpo da resposta não for um objeto JSON.</span>
+<span class="sd">    """</span>
+    <span class="n">url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">settings</span><span class="o">.</span><span class="n">TOKEN_MS_URL</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/api/v1/</span><span class="si">{</span><span class="n">caminho</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">tentativa</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">with</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Client</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">TOKEN_MS_TIMEOUT</span><span class="p">)</span> <span class="k">as</span> <span class="n">cliente</span><span class="p">:</span>
                 <span class="n">resposta</span> <span class="o">=</span> <span class="n">cliente</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">corpo</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">_cabecalhos</span><span class="p">())</span>
             <span class="n">resposta</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
-            <span class="k">return</span> <span class="n">resposta</span><span class="o">.</span><span class="n">json</span><span class="p">()</span> <span class="k">if</span> <span class="n">resposta</span><span class="o">.</span><span class="n">content</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"situacao"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">}</span>
+            <span class="n">resultado</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">resposta</span><span class="o">.</span><span class="n">json</span><span class="p">()</span> <span class="k">if</span> <span class="n">resposta</span><span class="o">.</span><span class="n">content</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"situacao"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">}</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">resultado</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"O MS-Token retornou uma resposta inválida."</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">resultado</span>
         <span class="k">except</span> <span class="p">(</span>
             <span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span>
             <span class="n">httpx</span><span class="o">.</span><span class="n">HTTPStatusError</span><span class="p">,</span>
@@ -200,8 +248,7 @@
                     <span class="n">exc</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="k">raise</span>
-            <span class="n">_aguardar_nova_tentativa</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">tentativa</span><span class="p">)</span></div>
-
+            <span class="n">_aguardar_nova_tentativa</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">tentativa</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">enviar_perfil</span><span class="p">(</span>
