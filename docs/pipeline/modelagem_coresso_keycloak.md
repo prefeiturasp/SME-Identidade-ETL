@@ -26,6 +26,12 @@ implementada para o **SGP (`sis_id = 1000`)**.
 - O Keycloak gera seus próprios IDs. Os IDs de origem ficam nos atributos
   `coresso_sis_id` do client, `coresso_gru_id` da role e `coresso_mod_id`
   do resource. A role também mantém `coresso_vis_id`.
+- Na extração e na atribuição de vínculos, o ETL reconhece o mesmo UUID de
+  grupo com letras maiúsculas ou minúsculas. Identificadores internos como
+  `api-1000-Professor` continuam exigindo correspondência exata.
+- Se dois cadastros representarem o mesmo UUID, o ETL ignora a atribuição e
+  registra um aviso de grupo ambíguo. Revise os cadastros antes de repetir
+  o provisionamento.
 - `mod_idPai` determina o atributo `modulo_raiz` do resource. Os módulos
   permanecem como resources individuais; o endpoint legado retorna apenas raízes.
 - Somente perfis ativos recebem concessões. Uma nova carga atualiza as ações
