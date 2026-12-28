@@ -77,17 +77,6 @@ minúsculas, inclusive no pipeline por sistema.
 }
 ```
 
-### Retomar vínculos ignorados por diferença de grafia do UUID
-
-Para usuários e perfis já provisionados, execute apenas
-`POST /identidade-etl/api/v1/etl/vinculos/provisionar/`. Informe o realm e
-o sistema. Para validar um perfil antes de processar o sistema inteiro,
-inclua também `coresso_gru_id` com o UUID original do CoreSSO.
-
-Confira `atribuidos`, `ignorados` e `erros` na resposta. O resumo de
-`GET /vinculos/` contabiliza perfis provisionados, sem confirmar os
-vínculos individuais. Verifique a atribuição na role do client no Keycloak.
-
 ---
 
 ## Criação Manual de Usuário
