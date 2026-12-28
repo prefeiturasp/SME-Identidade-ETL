@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../../../_static/documentation_options.js?v=d20edfe0"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -92,7 +92,10 @@
 
 <span class="n">_HT_REALM</span> <span class="o">=</span> <span class="s2">"Realm Keycloak."</span>
 <span class="n">_HT_FILTRAR_SIS_ID</span> <span class="o">=</span> <span class="s2">"Filtrar por coresso_sis_id."</span>
-<span class="n">_HT_FILTRAR_GRU_ID</span> <span class="o">=</span> <span class="s2">"Filtrar por coresso_gru_id."</span>
+<span class="n">_HT_FILTRAR_GRU_ID</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"Filtrar pelo UUID do grupo CoreSSO, sem distinguir maiúsculas "</span>
+    <span class="s2">"de minúsculas."</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="LogEtapaETLSerializer">
@@ -559,7 +562,7 @@
     <span class="n">coresso_gru_id</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
         <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">allow_blank</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="n">help_text</span><span class="o">=</span><span class="s2">"Filtrar por grupo específico."</span><span class="p">,</span>
+        <span class="n">help_text</span><span class="o">=</span><span class="n">_HT_FILTRAR_GRU_ID</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">realm</span> <span class="o">=</span> <span class="n">serializers</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
         <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>

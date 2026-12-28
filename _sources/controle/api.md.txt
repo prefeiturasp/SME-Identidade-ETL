@@ -54,6 +54,9 @@ Fontes válidas: `todos`, `se1426`, `coresso`, `eol_alunos`.
 - `sistemas/provisionar/`: `coresso_sis_id`, `sigla`, `realm`
 - `perfis/provisionar/`: `coresso_sis_id`, `coresso_gru_id`, `realm`
 
+O filtro `coresso_gru_id` aceita o UUID do grupo em maiúsculas ou
+minúsculas, inclusive no pipeline por sistema.
+
 ---
 
 ## Vínculos Usuário↔Grupo

@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="_static/documentation_options.js?v=d20edfe0"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/translations.js?v=71a39b36"></script>
@@ -489,6 +489,8 @@
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.detalhe_erro"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.detalhe_erro</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.criado_em"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.criado_em</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.atualizado_em"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.atualizado_em</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.filtro_grupo"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.filtro_grupo()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.buscar_por_grupo"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.buscar_por_grupo()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.DoesNotExist"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.DoesNotExist</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.MultipleObjectsReturned"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.MultipleObjectsReturned</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging.get_next_by_atualizado_em"><code class="docutils literal notranslate"><span class="pre">PerfilCoressoStaging.get_next_by_atualizado_em()</span></code></a></li>
@@ -3844,6 +3846,46 @@ object the first time, the query is executed.</p>
 <span class="sig-name descname"><span class="pre">atualizado_em</span></span><a class="headerlink" href="#apps.staging.models.PerfilCoressoStaging.atualizado_em" title="Link para esta definição"></a></dt>
 <dd><p>A wrapper for a deferred-loading field. When the value is read from this
 object the first time, the query is executed.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="apps.staging.models.PerfilCoressoStaging.filtro_grupo">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">filtro_grupo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gru_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/apps/staging/models.html#PerfilCoressoStaging.filtro_grupo"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#apps.staging.models.PerfilCoressoStaging.filtro_grupo" title="Link para esta definição"></a></dt>
+<dd><p>Compara UUIDs do CoreSSO sem distinguir maiúsculas de minúsculas.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>gru_id</strong> – Identificador do grupo ou identificador interno da API.</p>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p>Filtro do ORM com comparação exata para IDs que não são UUIDs.</p>
+</dd>
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>gru_id</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict[str, str]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="apps.staging.models.PerfilCoressoStaging.buscar_por_grupo">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">buscar_por_grupo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gru_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/apps/staging/models.html#PerfilCoressoStaging.buscar_por_grupo"><span class="viewcode-link"><span class="pre">[código-fonte]</span></span></a><a class="headerlink" href="#apps.staging.models.PerfilCoressoStaging.buscar_por_grupo" title="Link para esta definição"></a></dt>
+<dd><p>Resolve o perfil antes de conceder sua role no Keycloak.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>gru_id</strong> – Identificador do grupo recebido no vínculo.</p>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p>Perfil com seu sistema ou None se ausente ou ambíguo.</p>
+</dd>
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>gru_id</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#apps.staging.models.PerfilCoressoStaging" title="apps.staging.models.PerfilCoressoStaging"><em>PerfilCoressoStaging</em></a> | None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py exception">

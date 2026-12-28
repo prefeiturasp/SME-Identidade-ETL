@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../../../../_static/documentation_options.js?v=d20edfe0"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/translations.js?v=71a39b36"></script>
@@ -327,17 +327,19 @@
             <span class="n">sistema</span> <span class="o">=</span> <span class="n">SistemaStaging</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
                 <span class="n">coresso_sis_id</span><span class="o">=</span><span class="n">item</span><span class="p">[</span><span class="s2">"sis_id"</span><span class="p">]</span>
             <span class="p">)</span><span class="o">.</span><span class="n">first</span><span class="p">()</span>
+            <span class="n">gru_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"gru_id"</span><span class="p">])</span>
+            <span class="n">nome</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gru_nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="n">dados</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"nome"</span><span class="p">:</span> <span class="n">nome</span><span class="p">,</span>
+                <span class="s2">"coresso_sis_id"</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"sis_id"</span><span class="p">],</span>
+                <span class="s2">"sistema"</span><span class="p">:</span> <span class="n">sistema</span><span class="p">,</span>
+                <span class="s2">"kc_role_nome"</span><span class="p">:</span> <span class="n">_slugificar_role</span><span class="p">(</span><span class="n">nome</span><span class="p">),</span>
+                <span class="s2">"situacao"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gru_situacao"</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+            <span class="p">}</span>
             <span class="n">PerfilCoressoStaging</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">update_or_create</span><span class="p">(</span>
-                <span class="n">coresso_gru_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"gru_id"</span><span class="p">]),</span>
-                <span class="n">defaults</span><span class="o">=</span><span class="p">{</span>
-                    <span class="s2">"nome"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gru_nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-                    <span class="s2">"coresso_sis_id"</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"sis_id"</span><span class="p">],</span>
-                    <span class="s2">"sistema"</span><span class="p">:</span> <span class="n">sistema</span><span class="p">,</span>
-                    <span class="s2">"kc_role_nome"</span><span class="p">:</span> <span class="n">_slugificar_role</span><span class="p">(</span>
-                        <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gru_nome"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-                    <span class="p">),</span>
-                    <span class="s2">"situacao"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"gru_situacao"</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-                <span class="p">},</span>
+                <span class="o">**</span><span class="n">PerfilCoressoStaging</span><span class="o">.</span><span class="n">filtro_grupo</span><span class="p">(</span><span class="n">gru_id</span><span class="p">),</span>
+                <span class="n">defaults</span><span class="o">=</span><span class="n">dados</span><span class="p">,</span>
+                <span class="n">create_defaults</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">dados</span><span class="p">,</span> <span class="s2">"coresso_gru_id"</span><span class="p">:</span> <span class="n">gru_id</span><span class="p">},</span>
             <span class="p">)</span>
             <span class="n">total</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">finally</span><span class="p">:</span>

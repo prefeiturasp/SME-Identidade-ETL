@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../../../_static/documentation_options.js?v=d20edfe0"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/translations.js?v=71a39b36"></script>
@@ -1398,7 +1398,7 @@
     <span class="k">if</span> <span class="n">sis_id</span><span class="p">:</span>
         <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">coresso_sis_id</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">sis_id</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">gru_id</span><span class="p">:</span>
-        <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">coresso_gru_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">gru_id</span><span class="p">))</span>
+        <span class="n">qs</span> <span class="o">=</span> <span class="n">qs</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">**</span><span class="n">PerfilCoressoStaging</span><span class="o">.</span><span class="n">filtro_grupo</span><span class="p">(</span><span class="n">gru_id</span><span class="p">))</span>
 
     <span class="n">admin</span> <span class="o">=</span> <span class="n">obter_admin_keycloak</span><span class="p">(</span><span class="n">realm</span><span class="o">=</span><span class="n">realm</span><span class="p">)</span>
     <span class="n">criados</span> <span class="o">=</span> <span class="n">atualizados</span> <span class="o">=</span> <span class="n">ignorados</span> <span class="o">=</span> <span class="n">erros</span> <span class="o">=</span> <span class="mi">0</span>
@@ -2073,7 +2073,9 @@
             <span class="s2">"sistema"</span>
         <span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">coresso_sis_id</span><span class="o">=</span><span class="n">sis_id_int</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">gru_id</span><span class="p">:</span>
-            <span class="n">qs_perfis</span> <span class="o">=</span> <span class="n">qs_perfis</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">coresso_gru_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">gru_id</span><span class="p">))</span>
+            <span class="n">qs_perfis</span> <span class="o">=</span> <span class="n">qs_perfis</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+                <span class="o">**</span><span class="n">PerfilCoressoStaging</span><span class="o">.</span><span class="n">filtro_grupo</span><span class="p">(</span><span class="n">gru_id</span><span class="p">)</span>
+            <span class="p">)</span>
 
         <span class="n">roles_criados</span> <span class="o">=</span> <span class="n">roles_erros</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">perfil</span> <span class="ow">in</span> <span class="n">qs_perfis</span><span class="o">.</span><span class="n">iterator</span><span class="p">():</span>

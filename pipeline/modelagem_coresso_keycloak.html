@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=c0c8e3fa"></script>
+      <script src="../_static/documentation_options.js?v=d20edfe0"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/translations.js?v=71a39b36"></script>
@@ -160,6 +160,12 @@ implementada para o <strong>SGP (<code class="docutils literal notranslate"><spa
 <li><p>O Keycloak gera seus próprios IDs. Os IDs de origem ficam nos atributos
 <code class="docutils literal notranslate"><span class="pre">coresso_sis_id</span></code> do client, <code class="docutils literal notranslate"><span class="pre">coresso_gru_id</span></code> da role e <code class="docutils literal notranslate"><span class="pre">coresso_mod_id</span></code>
 do resource. A role também mantém <code class="docutils literal notranslate"><span class="pre">coresso_vis_id</span></code>.</p></li>
+<li><p>Na extração e na atribuição de vínculos, o ETL reconhece o mesmo UUID de
+grupo com letras maiúsculas ou minúsculas. Identificadores internos como
+<code class="docutils literal notranslate"><span class="pre">api-1000-Professor</span></code> continuam exigindo correspondência exata.</p></li>
+<li><p>Se dois cadastros representarem o mesmo UUID, o ETL ignora a atribuição e
+registra um aviso de grupo ambíguo. Revise os cadastros antes de repetir
+o provisionamento.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mod_idPai</span></code> determina o atributo <code class="docutils literal notranslate"><span class="pre">modulo_raiz</span></code> do resource. Os módulos
 permanecem como resources individuais; o endpoint legado retorna apenas raízes.</p></li>
 <li><p>Somente perfis ativos recebem concessões. Uma nova carga atualiza as ações
