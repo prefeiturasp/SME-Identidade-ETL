@@ -238,17 +238,19 @@ def extrair_perfis_coresso() -> int:
             sistema = SistemaStaging.objects.filter(
                 coresso_sis_id=item["sis_id"]
             ).first()
+            gru_id = str(item["gru_id"])
+            nome = item.get("gru_nome") or ""
+            dados = {
+                "nome": nome,
+                "coresso_sis_id": item["sis_id"],
+                "sistema": sistema,
+                "kc_role_nome": _slugificar_role(nome),
+                "situacao": item.get("gru_situacao", 1),
+            }
             PerfilCoressoStaging.objects.update_or_create(
-                coresso_gru_id=str(item["gru_id"]),
-                defaults={
-                    "nome": item.get("gru_nome") or "",
-                    "coresso_sis_id": item["sis_id"],
-                    "sistema": sistema,
-                    "kc_role_nome": _slugificar_role(
-                        item.get("gru_nome") or ""
-                    ),
-                    "situacao": item.get("gru_situacao", 1),
-                },
+                **PerfilCoressoStaging.filtro_grupo(gru_id),
+                defaults=dados,
+                create_defaults={**dados, "coresso_gru_id": gru_id},
             )
             total += 1
     finally:

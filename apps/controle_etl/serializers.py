@@ -14,7 +14,10 @@ from .models import (
 
 _HT_REALM = "Realm Keycloak."
 _HT_FILTRAR_SIS_ID = "Filtrar por coresso_sis_id."
-_HT_FILTRAR_GRU_ID = "Filtrar por coresso_gru_id."
+_HT_FILTRAR_GRU_ID = (
+    "Filtrar pelo UUID do grupo CoreSSO, sem distinguir maiúsculas "
+    "de minúsculas."
+)
 
 
 class LogEtapaETLSerializer(serializers.ModelSerializer):
@@ -401,7 +404,7 @@ class PipelineSistemaSerializer(serializers.Serializer):
     coresso_gru_id = serializers.CharField(
         required=False,
         allow_blank=True,
-        help_text="Filtrar por grupo específico.",
+        help_text=_HT_FILTRAR_GRU_ID,
     )
     realm = serializers.CharField(
         required=False,
