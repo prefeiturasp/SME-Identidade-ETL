@@ -1172,11 +1172,7 @@ def _resolver_role_info(
     if gru_id not in cache:
         from apps.staging.models import PerfilCoressoStaging
 
-        perfil = (
-            PerfilCoressoStaging.objects.select_related("sistema")
-            .filter(coresso_gru_id=gru_id)
-            .first()
-        )
+        perfil = PerfilCoressoStaging.buscar_por_grupo(gru_id)
         if (
             perfil
             and perfil.kc_role_id
@@ -1604,9 +1600,7 @@ def _atribuir_role_grupo(
     """
     from apps.staging.models import PerfilCoressoStaging  # noqa: PLC0415
 
-    perfil = PerfilCoressoStaging.objects.filter(
-        coresso_gru_id=grupo["gru_id"]
-    ).first()
+    perfil = PerfilCoressoStaging.buscar_por_grupo(grupo["gru_id"])
     if not perfil:
         return _SEM_ROLE
     if not _garantir_role_provisionada(admin, perfil, sistema):

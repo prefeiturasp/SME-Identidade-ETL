@@ -5,7 +5,12 @@ antes da carga nos sistemas de destino (Keycloak, token-ms).
 Registros são particionados por id_execucao e limpos após a carga.
 """
 
+import logging
+import re
+
 from django.db import models
+
+logger = logging.getLogger("etl_identidade")
 
 
 class _UsuarioStagingBase(models.Model):
@@ -201,6 +206,43 @@ class PerfilCoressoStaging(models.Model):
 
     class Meta:
         db_table = "staging_perfil_coresso"
+
+    @staticmethod
+    def filtro_grupo(gru_id: str) -> dict[str, str]:
+        """Compara UUIDs do CoreSSO sem distinguir maiúsculas de minúsculas.
+
+        Args:
+            gru_id: Identificador do grupo ou identificador interno da API.
+
+        Returns:
+            Filtro do ORM com comparação exata para IDs que não são UUIDs.
+        """
+        valor = str(gru_id)
+        if re.fullmatch(
+            r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", valor
+        ):
+            return {"coresso_gru_id__iexact": valor}
+        return {"coresso_gru_id": valor}
+
+    @classmethod
+    def buscar_por_grupo(cls, gru_id: str) -> "PerfilCoressoStaging | None":
+        """Resolve o perfil antes de conceder sua role no Keycloak.
+
+        Args:
+            gru_id: Identificador do grupo recebido no vínculo.
+
+        Returns:
+            Perfil com seu sistema ou None se ausente ou ambíguo.
+        """
+        try:
+            return cls.objects.select_related("sistema").get(
+                **cls.filtro_grupo(gru_id)
+            )
+        except cls.DoesNotExist:
+            return None
+        except cls.MultipleObjectsReturned:
+            logger.warning("Vínculo ignorado por grupo ambíguo: %s", gru_id)
+            return None
 
     def __str__(self) -> str:
         return f"Perfil {self.nome} (gru_id={self.coresso_gru_id})"

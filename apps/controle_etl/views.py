@@ -1267,7 +1267,7 @@ def provisionar_perfis(request: Request) -> Response:
     if sis_id:
         qs = qs.filter(coresso_sis_id=int(sis_id))
     if gru_id:
-        qs = qs.filter(coresso_gru_id=str(gru_id))
+        qs = qs.filter(**PerfilCoressoStaging.filtro_grupo(gru_id))
 
     admin = obter_admin_keycloak(realm=realm)
     criados = atualizados = ignorados = erros = 0
@@ -1938,7 +1938,9 @@ def executar_pipeline_sistema(request: Request) -> Response:
             "sistema"
         ).filter(coresso_sis_id=sis_id_int)
         if gru_id:
-            qs_perfis = qs_perfis.filter(coresso_gru_id=str(gru_id))
+            qs_perfis = qs_perfis.filter(
+                **PerfilCoressoStaging.filtro_grupo(gru_id)
+            )
 
         roles_criados = roles_erros = 0
         for perfil in qs_perfis.iterator():

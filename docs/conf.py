@@ -17,7 +17,7 @@ django.setup()
 
 project = "SME-Identidade-ETL"
 author = "SME"
-release = "0.1.0"
+release = "1.0.1"
 language = "pt_BR"
 
 extensions = [
